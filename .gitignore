@@ -1,0 +1,27 @@
+node_modules/
+.next/
+.vercel/
+out/
+dist/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment secrets
+.env*
+!.env.example
+
+# Private keys and credentials
+*.pem
+*.key
+credentials*.json
+service-account*.json
+
+
+# Internal project document
+KisanSetu — Product Requirements Document & Blueprint.pdf
+
+# PDF documents - excluded from deployment repository
+*.pdf

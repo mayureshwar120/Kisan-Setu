@@ -1,0 +1,84 @@
+:root {
+  /* Core Brand Tokens */
+  --color-brand-teal: #0F5C5C;
+  --color-brand-teal-dark: #0A4343;
+  --color-brand-teal-soft: #E6F2F2;
+  --color-brand-turmeric: #E8A317;
+  --color-brand-turmeric-soft: #FDF5E2;
+  --color-brand-terracotta: #B5472B;
+  --color-brand-terracotta-soft: #FBECE8;
+
+  /* Surface & Text Tokens */
+  --color-surface-sand: #F7F2E8;
+  --color-surface-white: #FFFFFF;
+  --color-surface-muted: #EFE9DC;
+  --color-surface-border: #D9D1C1;
+
+  --color-ink-primary: #1C2321;
+  --color-ink-muted: #45524E;
+  --color-ink-subtle: #64736E;
+
+  /* Mandatory 5 Trust-Class Tokens */
+  --color-trust-verified-bg: #E6F4F1;
+  --color-trust-verified-fg: #0D534B;
+  --color-trust-verified-border: #99D5CB;
+
+  --color-trust-preliminary-bg: #EEF2FF;
+  --color-trust-preliminary-fg: #312E81;
+  --color-trust-preliminary-border: #C7D2FE;
+
+  --color-trust-estimate-bg: #FEF3C7;
+  --color-trust-estimate-fg: #78350F;
+  --color-trust-estimate-border: #FCD34D;
+
+  --color-trust-self-bg: #F1F5F9;
+  --color-trust-self-fg: #334155;
+  --color-trust-self-border: #CBD5E1;
+
+  --color-trust-live-bg: #DBEAFE;
+  --color-trust-live-fg: #1E3A8A;
+  --color-trust-live-border: #93C5FD;
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 3px #E8A317;
+}
+
+/* Outdoor High-Contrast Mode for Bright Sunlight */
+[data-outdoor-mode="true"] {
+  --color-brand-teal: #073838;
+  --color-brand-teal-dark: #000000;
+  --color-brand-teal-soft: #D1ECEC;
+  --color-brand-turmeric: #FFD000;
+  --color-brand-turmeric-soft: #FFF8CC;
+  --color-brand-terracotta: #9E2A0E;
+  --color-brand-terracotta-soft: #FFE1D9;
+
+  --color-surface-sand: #FFFFFF;
+  --color-surface-white: #FFFFFF;
+  --color-surface-muted: #F0F0F0;
+  --color-surface-border: #1C2321;
+
+  --color-ink-primary: #000000;
+  --color-ink-muted: #111111;
+  --color-ink-subtle: #222222;
+
+  --color-trust-verified-bg: #D5F5EC;
+  --color-trust-verified-fg: #003D33;
+  --color-trust-verified-border: #005C4D;
+
+  --color-trust-preliminary-bg: #E0E7FF;
+  --color-trust-preliminary-fg: #1E1B4B;
+  --color-trust-preliminary-border: #312E81;
+
+  --color-trust-estimate-bg: #FFE89E;
+  --color-trust-estimate-fg: #451A03;
+  --color-trust-estimate-border: #78350F;
+
+  --color-trust-self-bg: #E2E8F0;
+  --color-trust-self-fg: #0F172A;
+  --color-trust-self-border: #334155;
+
+  --color-trust-live-bg: #BFDBFE;
+  --color-trust-live-fg: #172554;
+  --color-trust-live-border: #1E3A8A;
+}

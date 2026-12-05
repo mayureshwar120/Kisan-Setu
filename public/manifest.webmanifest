@@ -1,0 +1,17 @@
+{
+  "name": "KisanSetu — Farmer's Digital Companion",
+  "short_name": "KisanSetu",
+  "description": "Discover, understand, check eligibility, prepare documents, and track government agricultural schemes.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F2E8",
+  "theme_color": "#0F5C5C",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

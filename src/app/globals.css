@@ -1,0 +1,79 @@
+@import "../styles/tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background-color: var(--color-surface-sand);
+    color: var(--color-ink-primary);
+    font-family: var(--font-mukta), "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Extra breathing room for Devanagari vowel/diacritic marks */
+  html[lang="hi"] body,
+  html[lang="mr"] body {
+    line-height: 1.65;
+  }
+
+  h1, h2, h3, h4 {
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--color-ink-primary);
+  }
+
+  /* Clear accessible focus indicators */
+  :focus-visible {
+    outline: 3px solid var(--color-brand-turmeric);
+    outline-offset: 2px;
+  }
+}
+
+/* Minimum 48px touch target helper */
+.touch-target {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+/* Outdoor mode crisp borders */
+[data-outdoor-mode="true"] .card-surface {
+  border-width: 2px !important;
+  border-color: #1C2321 !important;
+  box-shadow: none !important;
+}
+
+/* Print styles for Document Checklists */
+@media print {
+  header,
+  nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
