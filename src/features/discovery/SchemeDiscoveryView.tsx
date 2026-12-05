@@ -24,7 +24,7 @@ import { GlobalSearchBar } from "@/components/layout/GlobalControls";
 import { SchemeCard } from "@/components/shared/SchemeCard";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import {
   Button,
@@ -76,6 +76,7 @@ export function SchemeDiscoveryView({
 }) {
   const tSchemes = useTranslations("schemes");
   const locale = useAppStore((s) => s.locale);
+  const demoMode = useAppStore((s) => s.demoMode);
   const wizardProfile = useAppStore((s) => s.wizardProfile);
   const { data: statesData } = useStatesQuery();
   const statesCoverage = statesData ?? [];
@@ -333,11 +334,16 @@ export function SchemeDiscoveryView({
       <div className="space-y-4">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              {headingOverride ?? tSchemes("title")}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+                {headingOverride ?? tSchemes("title")}
+              </h1>
+              {demoMode && <SampleDataBadge />}
+            </div>
             <p className="text-sm sm:text-base text-ink-muted mt-1">
-              {tSchemes("subtitle")}
+              {demoMode
+                ? "Browsing sample agricultural schemes for demonstration. Confirm rules and deadlines on official portals."
+                : tSchemes("subtitle")}
             </p>
           </div>
           <Link
@@ -496,7 +502,6 @@ export function SchemeDiscoveryView({
           </div>
 
           {/* States */}
-          <DemoModeInlineNotice />
           {isLoading ? (
             <div className="grid gap-4 md:grid-cols-2">
               <SkeletonCard />

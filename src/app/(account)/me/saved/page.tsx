@@ -8,10 +8,13 @@ import { useSchemesQuery } from "@/lib/api/queries";
 import { formatDateShort, getLocalizedText } from "@/lib/utils/format";
 import { TrustBadge } from "@/components/trust/TrustComponents";
 import {
+  BackendUnavailableCard,
+  SampleDataBadge,
+} from "@/components/shared/DemoModeControls";
+import {
   Button,
   Card,
   EmptyState,
-  ErrorState,
   SkeletonCard,
 } from "@/components/ui/primitives";
 
@@ -49,8 +52,8 @@ export default function SavedSchemesPage() {
           <SkeletonCard />
         </div>
       ) : isError ? (
-        <ErrorState
-          message="Could not load saved schemes from the backend API."
+        <BackendUnavailableCard
+          message="Saved schemes sync with the live scheme registry once connected."
           onRetry={() => refetch()}
         />
       ) : savedSchemeIds.length === 0 ? (
@@ -75,7 +78,9 @@ export default function SavedSchemesPage() {
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      {s.trust.verificationState === "STALE" ? (
+                      {s.isDemoSample ? (
+                        <SampleDataBadge />
+                      ) : s.trust.verificationState === "STALE" ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-turmeric-soft text-ink">
                           <AlertTriangle className="w-3.5 h-3.5 text-[#8C5A00]" />
                           Status changed: Marked Stale (Needs Re-verification)

@@ -8,7 +8,7 @@ import { useStatesQuery } from "@/lib/api/queries";
 import { formatDateShort, getLocalizedText } from "@/lib/utils/format";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import {
   Card,
@@ -19,6 +19,7 @@ import {
 
 export default function StatesDirectoryPage() {
   const locale = useAppStore((s) => s.locale);
+  const demoMode = useAppStore((s) => s.demoMode);
   const { data: statesData, isLoading, isError, refetch } = useStatesQuery();
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<"ALL" | "STATE" | "UT">("ALL");
@@ -54,9 +55,10 @@ export default function StatesDirectoryPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="space-y-2">
-        <div className="flex items-center gap-2 text-brand-teal font-bold text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-brand-teal font-bold text-sm">
           <Globe2 className="w-5 h-5" />
-          <span>28 States & 8 Union Territories</span>
+          <span>28 States &amp; 8 Union Territories</span>
+          {demoMode && <SampleDataBadge />}
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
           States & Union Territories Scheme Directory
@@ -96,7 +98,6 @@ export default function StatesDirectoryPage() {
       </div>
 
       {/* Loading / Error / Empty / Data */}
-      <DemoModeInlineNotice context="Showing 28 States & 8 Union Territories reference directory with sample preview counts (DEMO — NOT REAL GOVERNMENT SCHEMES)." />
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <SkeletonCard />
@@ -105,7 +106,7 @@ export default function StatesDirectoryPage() {
         </div>
       ) : isError ? (
         <BackendUnavailableCard
-          message="Could not fetch States & Coverage directory from the backend API."
+          message="The 28 States & 8 UTs coverage directory connects to the live registry once configured. You can preview the directory using sample data."
           onRetry={() => refetch()}
         />
       ) : filtered.length === 0 ? (
@@ -123,13 +124,19 @@ export default function StatesDirectoryPage() {
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-surface-sand border border-surface-border">
                       {st.code} · {st.type} · Wave {st.wave}
                     </span>
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusBadge(
-                        st.coverageStatus
-                      )}`}
-                    >
-                      {st.coverageStatus.replace(/_/g, " ")}
-                    </span>
+                    {demoMode ? (
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-sand text-ink-muted border border-surface-border">
+                        Directory
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusBadge(
+                          st.coverageStatus
+                        )}`}
+                      >
+                        {st.coverageStatus.replace(/_/g, " ")}
+                      </span>
+                    )}
                   </div>
 
                   <h2 className="text-lg font-extrabold text-ink group-hover:text-brand-teal flex items-center gap-1.5">
@@ -142,14 +149,29 @@ export default function StatesDirectoryPage() {
                 </div>
 
                 <div className="pt-3 border-t border-surface-border/70 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-ink">
-                    {st.verifiedCount} verified / {st.inventoryCount} inventoried
-                  </span>
-                  <span className="text-ink-muted">
-                    {st.lastFullReviewDate
-                      ? `Checked ${formatDateShort(st.lastFullReviewDate, locale)}`
-                      : "Pending audit"}
-                  </span>
+                  {demoMode ? (
+                    <>
+                      <span className="font-semibold text-ink">
+                        {st.districts.length > 0
+                          ? `${st.districts.length} districts listed`
+                          : "Central & regional schemes"}
+                      </span>
+                      <span className="text-brand-teal font-semibold">
+                        View details →
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold text-ink">
+                        {st.verifiedCount} verified / {st.inventoryCount} inventoried
+                      </span>
+                      <span className="text-ink-muted">
+                        {st.lastFullReviewDate
+                          ? `Checked ${formatDateShort(st.lastFullReviewDate, locale)}`
+                          : "Pending audit"}
+                      </span>
+                    </>
+                  )}
                 </div>
               </Card>
             </Link>

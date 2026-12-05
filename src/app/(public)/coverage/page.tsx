@@ -8,12 +8,13 @@ import { useCoverageQuery } from "@/lib/api/queries";
 import { formatDateShort, getLocalizedText } from "@/lib/utils/format";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import { Card, SkeletonCard } from "@/components/ui/primitives";
 
 export default function CoveragePage() {
   const locale = useAppStore((s) => s.locale);
+  const demoMode = useAppStore((s) => s.demoMode);
   const { data, isLoading, isError, refetch } = useCoverageQuery();
 
   if (isLoading) {
@@ -40,11 +41,11 @@ export default function CoveragePage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-      <DemoModeInlineNotice context="Showing sample coverage preview metrics (DEMO — NOT REAL GOVERNMENT SCHEMES) because PostgreSQL is not connected." />
       <div className="space-y-2 max-w-3xl">
-        <div className="flex items-center gap-2 text-brand-teal font-bold text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-brand-teal font-bold text-sm">
           <Globe2 className="w-5 h-5" />
           <span>Honest Coverage Dashboard</span>
+          {demoMode && <SampleDataBadge />}
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
           National & State-Wise Verification Coverage
@@ -59,25 +60,29 @@ export default function CoveragePage() {
         <Card className="p-5">
           <p className="text-xs font-bold uppercase text-ink-muted">Central Schemes Verified</p>
           <p className="text-3xl font-extrabold text-brand-teal mt-1">
-            {national.centralVerified}
+            {demoMode ? "—" : national.centralVerified}
           </p>
           <p className="text-xs text-ink-muted mt-1">
-            +{national.centralStale} Central marked Stale · +{national.centralUnderReview} Under Review
+            {demoMode
+              ? "Updates when connected to live verification DB"
+              : `+${national.centralStale} Central marked Stale · +${national.centralUnderReview} Under Review`}
           </p>
         </Card>
         <Card className="p-5">
           <p className="text-xs font-bold uppercase text-ink-muted">State Schemes Verified</p>
           <p className="text-3xl font-extrabold text-brand-teal mt-1">
-            {national.stateVerifiedTotal}
+            {demoMode ? "—" : national.stateVerifiedTotal}
           </p>
           <p className="text-xs text-ink-muted mt-1">
-            Out of {national.stateInventoryTotal} inventoried nationally
+            {demoMode
+              ? "Awaiting live steward verification sync"
+              : `Out of ${national.stateInventoryTotal} inventoried nationally`}
           </p>
         </Card>
         <Card className="p-5">
           <p className="text-xs font-bold uppercase text-ink-muted">Under Steward Review</p>
           <p className="text-3xl font-extrabold text-[#8C5A00] mt-1">
-            {national.stateUnderReviewTotal}
+            {demoMode ? "—" : national.stateUnderReviewTotal}
           </p>
           <p className="text-xs text-ink-muted mt-1">Excluded from eligibility until approved</p>
         </Card>
@@ -129,22 +134,34 @@ export default function CoveragePage() {
                   </td>
                   <td className="py-3 px-4">Wave {st.wave}</td>
                   <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-sand border border-surface-border">
-                      {st.coverageStatus === "CORE_VERIFIED" && (
-                        <ShieldCheck className="w-3.5 h-3.5 text-brand-teal" />
-                      )}
-                      {st.coverageStatus.replace(/_/g, " ")}
-                    </span>
+                    {demoMode ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-sand text-ink-muted border border-surface-border">
+                        Directory Ready
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-sand border border-surface-border">
+                        {st.coverageStatus === "CORE_VERIFIED" && (
+                          <ShieldCheck className="w-3.5 h-3.5 text-brand-teal" />
+                        )}
+                        {st.coverageStatus.replace(/_/g, " ")}
+                      </span>
+                    )}
                   </td>
-                  <td className="py-3 px-4 font-semibold">
-                    {st.verifiedCount} / {st.inventoryCount}
+                  <td className="py-3 px-4 font-semibold text-ink-muted">
+                    {demoMode ? "—" : `${st.verifiedCount} / ${st.inventoryCount}`}
                   </td>
-                  <td className="py-3 px-4 text-ink-muted">{st.underReviewCount}</td>
-                  <td className="py-3 px-4 text-ink-muted">{st.staleCount}</td>
+                  <td className="py-3 px-4 text-ink-muted">
+                    {demoMode ? "—" : st.underReviewCount}
+                  </td>
+                  <td className="py-3 px-4 text-ink-muted">
+                    {demoMode ? "—" : st.staleCount}
+                  </td>
                   <td className="py-3 px-4 text-xs text-ink-muted">
-                    {st.lastFullReviewDate
-                      ? formatDateShort(st.lastFullReviewDate, locale)
-                      : "Pending review"}
+                    {demoMode
+                      ? "Awaiting live sync"
+                      : st.lastFullReviewDate
+                        ? formatDateShort(st.lastFullReviewDate, locale)
+                        : "Pending review"}
                   </td>
                 </tr>
               ))}

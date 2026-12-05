@@ -17,7 +17,7 @@ import { ExternalOfficialLink } from "@/components/trust/TrustComponents";
 import { SchemeCard } from "@/components/shared/SchemeCard";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import {
   Card,
@@ -43,6 +43,7 @@ export default function StateDetailPage() {
     limit: 50,
   });
   const locale = useAppStore((s) => s.locale);
+  const demoMode = useAppStore((s) => s.demoMode);
 
   if (isLoading) {
     return (
@@ -90,7 +91,6 @@ export default function StateDetailPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-      <DemoModeInlineNotice context="Showing state directory details and sample scheme previews (DEMO — NOT REAL GOVERNMENT SCHEMES)." />
       <Link
         href="/states"
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-teal hover:underline"
@@ -107,9 +107,13 @@ export default function StateDetailPage() {
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-teal-soft text-brand-teal">
                 {stateInfo.type} · Wave {stateInfo.wave}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-surface-sand border border-surface-border">
-                {stateInfo.coverageStatus.replace(/_/g, " ")}
-              </span>
+              {demoMode ? (
+                <SampleDataBadge />
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-surface-sand border border-surface-border">
+                  {stateInfo.coverageStatus.replace(/_/g, " ")}
+                </span>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
               {getLocalizedText(stateInfo.name, locale).value}
@@ -126,36 +130,38 @@ export default function StateDetailPage() {
         </div>
 
         {/* Honest Coverage Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
-          <div className="p-3 rounded-input bg-surface-sand">
-            <p className="text-xs font-bold text-ink-muted">Inventoried</p>
-            <p className="text-xl font-extrabold text-ink">{stateInfo.inventoryCount}</p>
+        {!demoMode && (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
+            <div className="p-3 rounded-input bg-surface-sand">
+              <p className="text-xs font-bold text-ink-muted">Inventoried</p>
+              <p className="text-xl font-extrabold text-ink">{stateInfo.inventoryCount}</p>
+            </div>
+            <div className="p-3 rounded-input bg-trust-verified-bg">
+              <p className="text-xs font-bold text-trust-verified-fg">Verified</p>
+              <p className="text-xl font-extrabold text-trust-verified-fg">
+                {stateInfo.verifiedCount}
+              </p>
+            </div>
+            <div className="p-3 rounded-input bg-brand-turmeric-soft">
+              <p className="text-xs font-bold text-[#8C5A00]">Under Review</p>
+              <p className="text-xl font-extrabold text-ink">{stateInfo.underReviewCount}</p>
+            </div>
+            <div className="p-3 rounded-input bg-brand-terracotta-soft">
+              <p className="text-xs font-bold text-brand-terracotta">Stale</p>
+              <p className="text-xl font-extrabold text-brand-terracotta">
+                {stateInfo.staleCount}
+              </p>
+            </div>
+            <div className="p-3 rounded-input bg-surface-sand col-span-2 sm:col-span-1">
+              <p className="text-xs font-bold text-ink-muted">Last Full Review</p>
+              <p className="text-sm font-bold text-ink mt-1">
+                {stateInfo.lastFullReviewDate
+                  ? formatDateShort(stateInfo.lastFullReviewDate, locale)
+                  : "Not started"}
+              </p>
+            </div>
           </div>
-          <div className="p-3 rounded-input bg-trust-verified-bg">
-            <p className="text-xs font-bold text-trust-verified-fg">Verified</p>
-            <p className="text-xl font-extrabold text-trust-verified-fg">
-              {stateInfo.verifiedCount}
-            </p>
-          </div>
-          <div className="p-3 rounded-input bg-brand-turmeric-soft">
-            <p className="text-xs font-bold text-[#8C5A00]">Under Review</p>
-            <p className="text-xl font-extrabold text-ink">{stateInfo.underReviewCount}</p>
-          </div>
-          <div className="p-3 rounded-input bg-brand-terracotta-soft">
-            <p className="text-xs font-bold text-brand-terracotta">Stale</p>
-            <p className="text-xl font-extrabold text-brand-terracotta">
-              {stateInfo.staleCount}
-            </p>
-          </div>
-          <div className="p-3 rounded-input bg-surface-sand col-span-2 sm:col-span-1">
-            <p className="text-xs font-bold text-ink-muted">Last Full Review</p>
-            <p className="text-sm font-bold text-ink mt-1">
-              {stateInfo.lastFullReviewDate
-                ? formatDateShort(stateInfo.lastFullReviewDate, locale)
-                : "Not started"}
-            </p>
-          </div>
-        </div>
+        )}
 
         {/* Helpline & District Filter */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-surface-border">
@@ -206,9 +212,14 @@ export default function StateDetailPage() {
 
       {/* State-Specific Schemes */}
       <section className="space-y-4">
-        <h2 className="text-xl sm:text-2xl font-extrabold text-ink">
-          Verified State & District Schemes in {getLocalizedText(stateInfo.name, locale).value}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-ink">
+            {demoMode
+              ? `State & District Schemes in ${getLocalizedText(stateInfo.name, locale).value}`
+              : `Verified State & District Schemes in ${getLocalizedText(stateInfo.name, locale).value}`}
+          </h2>
+          {demoMode && <SampleDataBadge />}
+        </div>
         {schemesLoading ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <SkeletonCard />

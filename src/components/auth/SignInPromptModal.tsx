@@ -63,9 +63,9 @@ export function SignInPromptModal() {
           </div>
 
           {authUnavailable && (
-            <div className="p-3 rounded-input bg-brand-turmeric-soft border border-brand-turmeric text-xs text-ink">
-              <strong>Account Sign-In &amp; Cloud Sync Unavailable:</strong>{" "}
-              PostgreSQL database or session authentication is not configured in this preview deployment. Your Eligibility Wizard answers and Document Checklist progress are still saved locally on this device.
+            <div className="p-3 rounded-input bg-surface-sand border border-surface-border text-xs text-ink-muted">
+              <strong className="text-ink">Cloud Sync Not Enabled in Preview:</strong>{" "}
+              Account sign-in will activate once backend services are connected. Your Eligibility Wizard answers and Document Checklist progress are saved locally on this device.
             </div>
           )}
 

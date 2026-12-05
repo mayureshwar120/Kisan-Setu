@@ -10,7 +10,7 @@ import { getLocalizedText } from "@/lib/utils/format";
 import { ApplyGuideWidget } from "@/components/shared/ApplyGuideWidget";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import { EmptyState, SkeletonCard } from "@/components/ui/primitives";
 import { TrustBadge } from "@/components/trust/TrustComponents";
@@ -57,7 +57,6 @@ export default function DedicatedApplyGuidePage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <DemoModeInlineNotice />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/schemes/${scheme.slug}`}
@@ -66,7 +65,9 @@ export default function DedicatedApplyGuidePage() {
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Scheme Details</span>
         </Link>
-        {!scheme.isDemoSample && (
+        {scheme.isDemoSample ? (
+          <SampleDataBadge />
+        ) : (
           <TrustBadge trustClass="VERIFIED" date={scheme.trust.verifiedAt} />
         )}
       </div>

@@ -20,6 +20,7 @@ import {
   getLocalizedText,
 } from "@/lib/utils/format";
 import { Card } from "@/components/ui/primitives";
+import { SampleDataBadge } from "@/components/shared/DemoModeControls";
 import { TrustBadge } from "@/components/trust/TrustComponents";
 
 export function SchemeCard({
@@ -93,7 +94,6 @@ export function SchemeCard({
     <Card
       className={cn(
         "p-5 flex flex-col justify-between gap-4 transition-shadow hover:shadow-elevated",
-        isDemoSample && "border-2 border-brand-turmeric bg-brand-turmeric-soft/15",
         isUnverified && "border-2 border-brand-terracotta bg-brand-terracotta-soft/20",
         isStale && "border-brand-turmeric"
       )}
@@ -179,10 +179,7 @@ export function SchemeCard({
       <div className="pt-3 border-t border-surface-border/70 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {isDemoSample ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-brand-turmeric-soft text-ink border border-brand-turmeric">
-              <AlertTriangle className="w-3.5 h-3.5 text-[#8C5A00]" />
-              DEMO — NOT REAL GOVERNMENT SCHEMES
-            </span>
+            <SampleDataBadge />
           ) : isUnverified ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-brand-terracotta-soft text-brand-terracotta border border-brand-terracotta">
               <AlertTriangle className="w-3.5 h-3.5" />

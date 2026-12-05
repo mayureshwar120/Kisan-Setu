@@ -20,7 +20,7 @@ import { formatInr, getLocalizedText } from "@/lib/utils/format";
 import { AudioReaderButton } from "@/components/layout/GlobalControls";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import { PreliminaryNotice, TrustBadge } from "@/components/trust/TrustComponents";
 import {
@@ -146,6 +146,7 @@ export default function EligibilityResultsPage() {
                 trustClass="PRELIMINARY"
                 label={`${item.outcome.replace("_", " ")} · Ruleset ${item.rulesetVersion}`}
               />
+              {item.scheme.isDemoSample && <SampleDataBadge />}
               {item.scheme.trust.verificationState === "STALE" && (
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-brand-turmeric-soft text-ink">
                   Data re-verification due
@@ -391,7 +392,6 @@ export default function EligibilityResultsPage() {
       </div>
 
       {/* Mandatory Persistent Preliminary Banner */}
-      <DemoModeInlineNotice context="Preliminary eligibility check below is evaluated against DEMO — NOT REAL GOVERNMENT SCHEMES sample data because no live PostgreSQL database is connected." />
       <PreliminaryNotice />
 
       {/* Summary Counts */}

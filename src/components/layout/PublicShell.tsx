@@ -34,7 +34,6 @@ import {
   OutdoorModeToggle,
 } from "./GlobalControls";
 import { useAppStore } from "@/lib/store/useAppStore";
-import { DemoModeTopBanner } from "@/components/shared/DemoModeControls";
 import { cn } from "@/lib/utils/format";
 
 export function PublicShell({ children }: { children: React.ReactNode }) {
@@ -119,9 +118,6 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </div>
-
-      {/* Demonstration Mode / Database Status Banner */}
-      <DemoModeTopBanner />
 
       {/* Offline Banner */}
       {simulatedOffline && (

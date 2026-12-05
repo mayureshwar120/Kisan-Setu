@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store/useAppStore";
 import { useSchemeSuggestionsQuery } from "@/lib/api/queries";
+import { SampleDataBadge } from "@/components/shared/DemoModeControls";
 import type { LocaleCode } from "@/types/domain";
 import { cn } from "@/lib/utils/format";
 
@@ -387,9 +388,7 @@ export function GlobalSearchBar({
                 </p>
               </div>
               {demoMode ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-turmeric-soft text-ink border border-brand-turmeric shrink-0">
-                  Demo Sample
-                </span>
+                <SampleDataBadge className="shrink-0 text-[10px] py-0.5 px-2" />
               ) : (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-trust-verified-bg text-trust-verified-fg shrink-0">
                   Verified

@@ -259,17 +259,13 @@ function LoginPageContent() {
         {authSystemUnavailable && (
           <div
             role="status"
-            className="p-3.5 rounded-input bg-brand-turmeric-soft border border-brand-turmeric text-xs sm:text-sm text-ink space-y-1"
+            className="p-4 rounded-input bg-surface-sand border border-surface-border text-xs sm:text-sm text-ink space-y-1"
           >
             <p className="font-bold">
-              {dbUnavailable
-                ? "Sign-In Unavailable — Database Not Configured"
-                : "Authentication Not Configured"}
+              Account Sign-In Not Enabled in This Preview
             </p>
             <p className="text-ink-muted">
-              {dbUnavailable
-                ? "User accounts, OTP verification, and cloud sync require a connected PostgreSQL database. You can explore schemes, check eligibility, and use Demonstration Mode as a Guest without signing in."
-                : "Server authentication secret (AUTH_SESSION_SECRET) is not configured yet. You can continue using all public features as a Guest."}
+              Personal accounts and cloud sync will activate once backend database and authentication services are connected. You can browse schemes, check eligibility, and prepare checklists as a Guest without an account.
             </p>
           </div>
         )}
@@ -335,8 +331,8 @@ function LoginPageContent() {
               {!authLoading && !googleConfigured && (
                 <p className="text-[11px] text-ink-subtle text-center">
                   {authSystemUnavailable
-                    ? "Google Sign-In is unavailable until the backend database and OAuth credentials are configured."
-                    : "Google OAuth requires GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET on the server."}
+                    ? "Google Sign-In will activate once backend authentication is connected."
+                    : "Google Sign-In is not configured on this server."}
                 </p>
               )}
             </div>
@@ -433,8 +429,8 @@ function LoginPageContent() {
                 </div>
 
                 {!authLoading && !authSystemUnavailable && !smsConfigured && (
-                  <p className="text-xs text-brand-terracotta font-semibold">
-                    Mobile SMS OTP is not configured on this server (requires MSG91 or Twilio credentials).
+                  <p className="text-xs text-ink-muted font-medium">
+                    Mobile SMS OTP delivery is not configured on this server.
                   </p>
                 )}
 
@@ -471,8 +467,8 @@ function LoginPageContent() {
                 </div>
 
                 {!authLoading && !authSystemUnavailable && !emailConfigured && (
-                  <p className="text-xs text-brand-terracotta font-semibold">
-                    Email OTP is not configured on this server (requires RESEND_API_KEY and AUTH_EMAIL_FROM).
+                  <p className="text-xs text-ink-muted font-medium">
+                    Email OTP delivery is not configured on this server.
                   </p>
                 )}
 

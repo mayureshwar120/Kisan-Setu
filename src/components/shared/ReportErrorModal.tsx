@@ -99,9 +99,9 @@ export function ReportErrorModal({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {dbUnavailable && (
-              <div className="p-3 rounded-input bg-brand-turmeric-soft border border-brand-turmeric text-xs text-ink">
-                <strong>Error Reporting Unavailable:</strong> Submitting reports
-                to the Steward Review Queue requires a connected PostgreSQL database.
+              <div className="p-3 rounded-input bg-surface-sand border border-surface-border text-xs text-ink-muted">
+                <strong className="text-ink">Preview Mode:</strong> Submitting reports
+                to the Steward Review Queue activates once the backend registry is connected.
               </div>
             )}
             <div>

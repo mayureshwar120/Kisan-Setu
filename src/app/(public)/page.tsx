@@ -24,11 +24,12 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store/useAppStore";
 import { useSchemesQuery, useStatesQuery } from "@/lib/api/queries";
+import { DEMO_STATES } from "@/lib/demo-data/demoDataset";
 import { GlobalSearchBar } from "@/components/layout/GlobalControls";
 import { SchemeCard } from "@/components/shared/SchemeCard";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import { TrustLegend } from "@/components/trust/TrustComponents";
 import {
@@ -42,6 +43,7 @@ import { getLocalizedText } from "@/lib/utils/format";
 export default function HomePage() {
   const tHome = useTranslations("home");
   const locale = useAppStore((s) => s.locale);
+  const demoMode = useAppStore((s) => s.demoMode);
   const selectedStateCode = useAppStore((s) => s.selectedStateCode);
   const setSelectedStateCode = useAppStore((s) => s.setSelectedStateCode);
   const savedSchemeIds = useAppStore((s) => s.savedSchemeIds);
@@ -55,7 +57,7 @@ export default function HomePage() {
   const { data: statesData, isLoading: statesLoading } = useStatesQuery();
 
   const verifiedSchemes = schemesData?.items ?? [];
-  const statesCoverage = statesData ?? [];
+  const statesCoverage = statesData && statesData.length > 0 ? statesData : DEMO_STATES;
 
   const featuredSchemes = verifiedSchemes
     .filter((s) => s.level === "CENTRAL" || s.stateCode === selectedStateCode)
@@ -206,14 +208,12 @@ export default function HomePage() {
                 >
                   {statesLoading ? (
                     <option value={selectedStateCode}>Loading states...</option>
-                  ) : statesCoverage.length === 0 ? (
-                    <option value={selectedStateCode}>
-                      {selectedStateCode} (Database unavailable)
-                    </option>
                   ) : (
                     statesCoverage.map((st) => (
                       <option key={st.code} value={st.code}>
-                        {getLocalizedText(st.name, locale).value} ({st.verifiedCount} state verified)
+                        {!demoMode && st.inventoryCount > 0
+                          ? `${getLocalizedText(st.name, locale).value} (${st.verifiedCount} state verified)`
+                          : getLocalizedText(st.name, locale).value}
                       </option>
                     ))
                   )}
@@ -223,14 +223,20 @@ export default function HomePage() {
                 <div className="p-3 rounded-input bg-surface-sand text-sm space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-ink">
-                      {getLocalizedText(activeState.name, locale).value} Coverage
+                      {getLocalizedText(activeState.name, locale).value}
                     </span>
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-brand-teal-soft text-brand-teal">
-                      {activeState.coverageStatus.replace("_", " ")}
+                      {!demoMode && activeState.inventoryCount > 0
+                        ? activeState.coverageStatus.replace(/_/g, " ")
+                        : activeState.type === "UT"
+                          ? "Union Territory"
+                          : "State"}
                     </span>
                   </div>
                   <p className="text-xs text-ink-muted">
-                    {activeState.verifiedCount} state schemes verified of {activeState.inventoryCount} inventoried (+ Central schemes).
+                    {!demoMode && activeState.inventoryCount > 0
+                      ? `${activeState.verifiedCount} state schemes verified of ${activeState.inventoryCount} inventoried (+ Central schemes).`
+                      : `Browse Central and regional agricultural scheme guidance for ${getLocalizedText(activeState.name, locale).value}.`}
                   </p>
                   <Link
                     href={`/states/${activeState.code}`}
@@ -324,11 +330,16 @@ export default function HomePage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              {tHome("featuredSchemes")}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">
+                {tHome("featuredSchemes")}
+              </h2>
+              {demoMode && <SampleDataBadge />}
+            </div>
             <p className="text-sm text-ink-muted mt-1">
-              Checked by stewards against official circulars for {activeState ? getLocalizedText(activeState.name, locale).value : "India"} & Central programs.
+              {demoMode
+                ? `Sample Central & ${activeState ? getLocalizedText(activeState.name, locale).value : "State"} agricultural schemes for preview. Confirm rules on official portals.`
+                : `Checked by stewards against official circulars for ${activeState ? getLocalizedText(activeState.name, locale).value : "India"} & Central programs.`}
             </p>
           </div>
           <Link href="/schemes" className="text-sm font-bold text-brand-teal hover:underline inline-flex items-center gap-1">
@@ -344,7 +355,7 @@ export default function HomePage() {
           </div>
         ) : schemesError ? (
           <BackendUnavailableCard
-            message="Could not reach the verified schemes API (PostgreSQL database not connected). You can enable Demonstration Mode to preview all features with clearly labelled sample data."
+            message="Official verified schemes will appear here once connected to the verification database. You can preview the complete discovery and eligibility experience using sample data."
             onRetry={() => refetchSchemes()}
           />
         ) : featuredSchemes.length === 0 ? (
@@ -353,13 +364,10 @@ export default function HomePage() {
             body="Once stewards verify and publish official Central or State schemes into the database, they will appear here automatically."
           />
         ) : (
-          <div className="space-y-4">
-            <DemoModeInlineNotice />
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {featuredSchemes.map((scheme) => (
-                <SchemeCard key={scheme.id} scheme={scheme} />
-              ))}
-            </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {featuredSchemes.map((scheme) => (
+              <SchemeCard key={scheme.id} scheme={scheme} />
+            ))}
           </div>
         )}
       </section>
@@ -428,9 +436,17 @@ export default function HomePage() {
               {tHome("coverageSummaryTitle")}
             </h3>
             <p className="text-sm text-ink-muted max-w-2xl">
-              Data schema supports all <strong>28 States & 8 Union Territories</strong>. Currently{" "}
-              <strong>{totalVerifiedCount} core Central & Maharashtra pilot schemes</strong> are verified out of{" "}
-              {totalStatesInventory}+ inventoried state records. We never inflate coverage with unverified drafts.
+              {!demoMode && (totalVerifiedCount > 0 || totalStatesInventory > 0) ? (
+                <>
+                  Data schema supports all <strong>28 States &amp; 8 Union Territories</strong>. Currently{" "}
+                  <strong>{totalVerifiedCount} core Central &amp; Maharashtra pilot schemes</strong> are verified out of{" "}
+                  {totalStatesInventory}+ inventoried state records. We never inflate coverage with unverified drafts.
+                </>
+              ) : (
+                <>
+                  Our registry models all <strong>28 States &amp; 8 Union Territories</strong>. Verified coverage counts update automatically as records complete two-person steward verification against official circulars.
+                </>
+              )}
             </p>
           </div>
           <Link

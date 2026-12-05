@@ -2,9 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import {
-  DEMO_BANNER_LABEL,
   DEMO_SCHEMES,
   DEMO_STATES,
+  SAMPLE_DATA_LABEL,
   evaluateDemoEligibility,
   getDemoCoverage,
   getDemoSchemeBySlug,
@@ -29,17 +29,21 @@ import { InMemoryAuthRepository } from "./helpers/mockAuthRepository";
 import { InMemoryPublicDataRepository } from "./helpers/mockRepositories";
 
 describe("Early Vercel Deployment Readiness & Isolated Demonstration Mode", () => {
-  it("labels every demonstration scheme with DEMO — NOT REAL GOVERNMENT SCHEMES and marks it isDemoFixture + isDemoSample", () => {
+  it("marks every sample scheme as isDemoFixture + isDemoSample without verified dates or invented coverage stats", () => {
     assert.ok(DEMO_SCHEMES.length >= 5);
     for (const scheme of DEMO_SCHEMES) {
       assert.equal(scheme.isDemoFixture, true);
       assert.equal(scheme.isDemoSample, true);
-      assert.ok(scheme.name.en.includes("[DEMO]"));
-      assert.ok(scheme.shortBenefit.en.includes(DEMO_BANNER_LABEL));
-      assert.ok(scheme.summary30Sec.en.includes(DEMO_BANNER_LABEL));
-      assert.equal(scheme.reviewedBy, DEMO_BANNER_LABEL);
+      assert.equal(scheme.trust.verifiedAt, undefined);
+      assert.equal(scheme.reviewedBy, undefined);
+      assert.ok(scheme.trust.disclaimer?.includes(SAMPLE_DATA_LABEL));
     }
     assert.equal(DEMO_STATES.length, 36);
+    for (const st of DEMO_STATES) {
+      assert.equal(st.verifiedCount, 0);
+      assert.equal(st.inventoryCount, 0);
+      assert.equal(st.lastFullReviewDate, null);
+    }
   });
 
   it("never mixes demo schemes into real publicSchemeService or evaluateAllEligibleSchemes", async () => {
@@ -120,7 +124,9 @@ describe("Early Vercel Deployment Readiness & Isolated Demonstration Mode", () =
 
     const cov = getDemoCoverage({ locale: "en" });
     assert.equal(cov.national.totalStatesAndUts, 36);
-    assert.ok(cov.limitations.disclaimer.includes(DEMO_BANNER_LABEL));
+    assert.equal(cov.national.centralVerified, 0);
+    assert.equal(cov.national.stateVerifiedTotal, 0);
+    assert.ok(cov.limitations.disclaimer.includes(SAMPLE_DATA_LABEL));
   });
 
   it("returns 503 AUTH_NOT_CONFIGURED (not 500) when AUTH_SESSION_SECRET is missing in production and reports provider readiness cleanly", async () => {

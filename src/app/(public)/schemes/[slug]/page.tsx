@@ -35,7 +35,10 @@ import { BenefitEstimatorWidget } from "@/components/shared/BenefitEstimatorWidg
 import { DocumentChecklistWidget } from "@/components/shared/DocumentChecklistWidget";
 import { ApplyGuideWidget } from "@/components/shared/ApplyGuideWidget";
 import { ReportErrorModal } from "@/components/shared/ReportErrorModal";
-import { BackendUnavailableCard } from "@/components/shared/DemoModeControls";
+import {
+  BackendUnavailableCard,
+  SampleDataBadge,
+} from "@/components/shared/DemoModeControls";
 import {
   Button,
   Card,
@@ -181,12 +184,16 @@ export default function SchemeDetailPage() {
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-brand-teal-soft text-brand-teal">
             Status: {scheme.status}
           </span>
-          {!scheme.isDemoSample && scheme.trust.verificationState === "VERIFIED" && (
-            <TrustBadge
-              trustClass="VERIFIED"
-              sourceName={scheme.trust.sources[0]?.publisher}
-              date={scheme.trust.verifiedAt}
-            />
+          {scheme.isDemoSample ? (
+            <SampleDataBadge />
+          ) : (
+            scheme.trust.verificationState === "VERIFIED" && (
+              <TrustBadge
+                trustClass="VERIFIED"
+                sourceName={scheme.trust.sources[0]?.publisher}
+                date={scheme.trust.verifiedAt}
+              />
+            )
           )}
           {scheme.deadline && scheme.status === "OPEN" && (
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-brand-terracotta-soft text-brand-terracotta">
@@ -296,9 +303,11 @@ export default function SchemeDetailPage() {
               <div>
                 <p className="text-xs font-bold uppercase text-ink-muted">Last Verified</p>
                 <p className="font-semibold text-ink mt-0.5">
-                  {scheme.trust.verifiedAt
-                    ? formatDateShort(scheme.trust.verifiedAt, locale)
-                    : "Pending verification"}
+                  {scheme.isDemoSample
+                    ? "Sample Data (Verify on official portal)"
+                    : scheme.trust.verifiedAt
+                      ? formatDateShort(scheme.trust.verifiedAt, locale)
+                      : "Pending verification"}
                 </p>
               </div>
               <div>
@@ -476,7 +485,9 @@ export default function SchemeDetailPage() {
               <div>
                 <p className="text-xs font-bold uppercase text-ink-muted">Verified By (Two-Person Rule)</p>
                 <p className="font-semibold text-ink">
-                  {scheme.reviewedBy ?? "Pending second-person verification"}
+                  {scheme.isDemoSample
+                    ? "Sample Data (Not officially steward-verified)"
+                    : scheme.reviewedBy ?? "Pending second-person verification"}
                 </p>
               </div>
             </div>

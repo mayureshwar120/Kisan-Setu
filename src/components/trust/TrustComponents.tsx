@@ -164,23 +164,6 @@ export function VerificationBanner({
 
   return (
     <div className="space-y-3">
-      {isDemoSample && (
-        <div
-          role="alert"
-          className="bg-brand-turmeric-soft border-2 border-brand-turmeric rounded-card p-4 flex items-start gap-3"
-        >
-          <AlertTriangle className="w-6 h-6 text-[#8C5A00] shrink-0 mt-0.5" />
-          <div>
-            <p className="font-extrabold text-ink">
-              DEMO — NOT REAL GOVERNMENT SCHEMES
-            </p>
-            <p className="text-sm text-ink-muted mt-1">
-              You are viewing sample demonstration data because a live PostgreSQL database is not connected. Do not rely on demo figures for real applications.
-            </p>
-          </div>
-        </div>
-      )}
-
       {!isDemoSample &&
         (isDemoFixture ||
           verificationState === "UNVERIFIED" ||

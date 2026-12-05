@@ -18,15 +18,15 @@ import { evaluateSchemeForProfile } from "@/features/eligibility/rule-runner";
 import { INITIAL_SCHEMES } from "@/lib/mock-data/schemes";
 import { ALL_STATES_AND_UTS } from "@/lib/mock-data/states";
 
-export const DEMO_BANNER_LABEL = "DEMO — NOT REAL GOVERNMENT SCHEMES";
+export const SAMPLE_DATA_LABEL = "Sample Data";
 
 const BENEFIT_TYPE_SET = new Set<string>(BENEFIT_TYPES);
 
 /**
- * Isolated demonstration dataset for early frontend previews when PostgreSQL is
+ * Isolated sample dataset for early frontend previews when PostgreSQL is
  * not connected. Every record is explicitly marked with `isDemoFixture: true`
- * and `isDemoSample: true` and clearly labelled as DEMO — NOT REAL GOVERNMENT
- * SCHEMES so it is never mixed with or mistaken for live government scheme data.
+ * and `isDemoSample: true` so it is never mixed with or presented as officially
+ * verified live database records.
  */
 export const DEMO_SCHEMES: Scheme[] = INITIAL_SCHEMES.filter(
   (s) => !s.isDemoFixture && s.trust.verificationState === "VERIFIED"
@@ -35,35 +35,28 @@ export const DEMO_SCHEMES: Scheme[] = INITIAL_SCHEMES.filter(
   id: `demo-${scheme.id}`,
   isDemoFixture: true,
   isDemoSample: true,
-  name: {
-    ...scheme.name,
-    en: `[DEMO] ${scheme.name.en}`,
-    hi: `[डेमो — वास्तविक सरकारी योजना नहीं] ${scheme.name.hi}`,
-    mr: `[डेमो — वास्तविक शासकीय योजना नाही] ${scheme.name.mr}`,
-  },
-  shortBenefit: {
-    ...scheme.shortBenefit,
-    en: `${DEMO_BANNER_LABEL} · Sample preview: ${scheme.shortBenefit.en}`,
-    hi: `डेमो — वास्तविक सरकारी योजना नहीं · नमूना: ${scheme.shortBenefit.hi}`,
-    mr: `डेमो — वास्तविक शासकीय योजना नाही · नमुना: ${scheme.shortBenefit.mr}`,
-  },
-  summary30Sec: {
-    ...scheme.summary30Sec,
-    en: `${DEMO_BANNER_LABEL}. Sample demonstration preview only (PostgreSQL database not connected). ${scheme.summary30Sec.en}`,
-    hi: `डेमो — वास्तविक सरकारी योजना नहीं। यह केवल पूर्वावलोकन नमूना है। ${scheme.summary30Sec.hi}`,
-    mr: `डेमो — वास्तविक शासकीय योजना नाही. हे केवळ नमुना पूर्वावलोकन आहे। ${scheme.summary30Sec.mr}`,
-  },
-  createdBy: "KisanSetu Demonstration Mode",
-  reviewedBy: DEMO_BANNER_LABEL,
+  createdBy: "KisanSetu Sample Catalog",
+  reviewedBy: undefined,
   trust: {
     ...scheme.trust,
+    verifiedAt: undefined,
     disclaimer:
-      "DEMO — NOT REAL GOVERNMENT SCHEMES. Sample preview data displayed because no live PostgreSQL database is connected.",
+      "Sample Data — Preview record for demonstration purposes only. Confirm latest eligibility rules and benefits on the official government portal.",
   },
 }));
 
+/**
+ * 28 States & 8 Union Territories geographic reference directory.
+ * Live verification counts are kept at 0 in sample mode so invented
+ * official verification statistics are never displayed.
+ */
 export const DEMO_STATES: StateUTInfo[] = ALL_STATES_AND_UTS.map((st) => ({
   ...st,
+  inventoryCount: 0,
+  verifiedCount: 0,
+  underReviewCount: 0,
+  staleCount: 0,
+  lastFullReviewDate: null,
 }));
 
 export function queryDemoSchemes(
@@ -269,7 +262,6 @@ export function getDemoCoverage(
   options: { state?: string; locale?: LocaleCode } = {}
 ): CoverageOverviewResponse {
   const locale = options.locale ?? "en";
-  const centralCount = DEMO_SCHEMES.filter((s) => s.level === "CENTRAL").length;
   const statesList = options.state
     ? DEMO_STATES.filter(
         (s) => s.code.toUpperCase() === options.state!.toUpperCase()
@@ -278,24 +270,15 @@ export function getDemoCoverage(
 
   return {
     national: {
-      centralVerified: centralCount,
+      centralVerified: 0,
       centralStale: 0,
       centralUnderReview: 0,
       centralUnverified: 0,
       centralExpired: 0,
-      stateVerifiedTotal: DEMO_STATES.reduce(
-        (acc, s) => acc + s.verifiedCount,
-        0
-      ),
-      stateInventoryTotal: DEMO_STATES.reduce(
-        (acc, s) => acc + s.inventoryCount,
-        0
-      ),
-      stateUnderReviewTotal: DEMO_STATES.reduce(
-        (acc, s) => acc + s.underReviewCount,
-        0
-      ),
-      stateStaleTotal: DEMO_STATES.reduce((acc, s) => acc + s.staleCount, 0),
+      stateVerifiedTotal: 0,
+      stateInventoryTotal: 0,
+      stateUnderReviewTotal: 0,
+      stateStaleTotal: 0,
       totalStatesAndUts: DEMO_STATES.length,
       statesCount: DEMO_STATES.filter((s) => s.type === "STATE").length,
       utsCount: DEMO_STATES.filter((s) => s.type === "UT").length,
@@ -306,21 +289,20 @@ export function getDemoCoverage(
       type: s.type,
       wave: s.wave,
       coverageStatus: s.coverageStatus,
-      inventoryCount: s.inventoryCount,
-      verifiedCount: s.verifiedCount,
-      underReviewCount: s.underReviewCount,
-      staleCount: s.staleCount,
-      unverifiedCount: Math.max(
-        0,
-        s.inventoryCount - s.verifiedCount - s.underReviewCount - s.staleCount
-      ),
-      lastFullReviewDate: s.lastFullReviewDate,
+      inventoryCount: 0,
+      verifiedCount: 0,
+      underReviewCount: 0,
+      staleCount: 0,
+      unverifiedCount: 0,
+      lastFullReviewDate: null,
       officialPortalUrl: s.officialPortalUrl,
     })),
     limitations: {
-      wave0Note: `${DEMO_BANNER_LABEL}: Sample preview counts shown for frontend demonstration.`,
+      wave0Note:
+        "Wave 0 covers core Central agricultural schemes once verified by two reviewers.",
       wave1Pilot: "Wave 1 state verification pilot focuses on Maharashtra.",
-      disclaimer: `${DEMO_BANNER_LABEL} — PostgreSQL database is not connected. These metrics are sample demonstration data only, not live database verification counts.`,
+      disclaimer:
+        "Sample Data preview mode: Live verification counts appear once connected to the verification database. Unverified, under-review, stale, and expired records are never counted as verified coverage.",
     },
     meta: {
       locale,

@@ -89,12 +89,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div>
             <h1 className="text-2xl font-extrabold text-ink">
               {authUnavailable
-                ? "Steward Admin Console Unavailable"
+                ? "Steward Admin Console"
                 : "Staff Sign-In Required"}
             </h1>
             <p className="text-sm text-ink-muted mt-1.5">
               {authUnavailable
-                ? "Admin stewardship, source verification, and bulk approval routes require a connected PostgreSQL database and server authentication configuration."
+                ? "Staff stewardship, source verification, and bulk review workflows require an active backend authentication and database connection."
                 : "Admin stewardship, source verification, and bulk approval routes are restricted to authorized KisanSetu staff accounts."}
             </p>
           </div>

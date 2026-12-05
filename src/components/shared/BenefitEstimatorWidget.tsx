@@ -7,6 +7,7 @@ import { useAppStore } from "@/lib/store/useAppStore";
 import { computeSchemeBenefitEstimate } from "@/features/benefits/estimator";
 import { formatInr, getLocalizedText } from "@/lib/utils/format";
 import { Card, Input } from "@/components/ui/primitives";
+import { SampleDataBadge } from "@/components/shared/DemoModeControls";
 import { TrustBadge } from "@/components/trust/TrustComponents";
 
 export function BenefitEstimatorWidget({ scheme }: { scheme: Scheme }) {
@@ -39,9 +40,14 @@ export function BenefitEstimatorWidget({ scheme }: { scheme: Scheme }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Calculator className="w-5 h-5 text-[#8C5A00]" />
-          <h3 className="font-bold text-lg text-ink">Verified Benefit Estimator</h3>
+          <h3 className="font-bold text-lg text-ink">
+            {scheme.isDemoSample ? "Benefit Estimator" : "Verified Benefit Estimator"}
+          </h3>
         </div>
-        <TrustBadge trustClass="ESTIMATE" />
+        <div className="flex items-center gap-2">
+          {scheme.isDemoSample && <SampleDataBadge />}
+          <TrustBadge trustClass="ESTIMATE" />
+        </div>
       </div>
 
       <p className="text-sm text-ink-muted">

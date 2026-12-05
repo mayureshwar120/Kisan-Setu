@@ -68,12 +68,12 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
             <div>
               <h1 className="text-2xl font-extrabold text-ink">
                 {authUnavailable
-                  ? "Farmer Accounts Unavailable (Database Not Configured)"
+                  ? "Farmer Account & Cloud Sync"
                   : "Sign in to Your KisanSetu Account"}
               </h1>
               <p className="text-ink-muted mt-1.5">
                 {authUnavailable
-                  ? "Personal accounts, cloud-synced saved schemes, and application tracking require a connected PostgreSQL database and authentication secret. Browsing schemes, checking eligibility, and document checklists work without login."
+                  ? "Personal accounts, cloud-synced saved schemes, and application tracking will activate once backend services are connected. All public scheme discovery, eligibility checks, and document checklists remain available without signing in."
                   : "Sign in with Google, Email, or Mobile Number OTP to save schemes, view eligibility history, track applications, and sync across devices. Browsing schemes and checking eligibility are always available without login."}
               </p>
             </div>

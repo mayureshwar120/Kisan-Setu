@@ -9,7 +9,7 @@ import { getLocalizedText } from "@/lib/utils/format";
 import { DocumentChecklistWidget } from "@/components/shared/DocumentChecklistWidget";
 import {
   BackendUnavailableCard,
-  DemoModeInlineNotice,
+  SampleDataBadge,
 } from "@/components/shared/DemoModeControls";
 import {
   Card,
@@ -19,6 +19,7 @@ import {
 
 export default function CombinedChecklistPage() {
   const locale = useAppStore((s) => s.locale);
+  const demoMode = useAppStore((s) => s.demoMode);
   const savedSchemeIds = useAppStore((s) => s.savedSchemeIds);
   const { data, isLoading, isError, refetch } = useSchemesQuery({
     verification: "VERIFIED_ONLY",
@@ -53,6 +54,7 @@ export default function CombinedChecklistPage() {
         <div className="flex items-center gap-2 text-brand-teal font-bold text-sm">
           <ClipboardCheck className="w-5 h-5" />
           <span>Document Preparation</span>
+          {demoMode && <SampleDataBadge />}
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
           Combined Document Checklist Across Schemes
@@ -79,7 +81,6 @@ export default function CombinedChecklistPage() {
         />
       ) : (
         <>
-          <DemoModeInlineNotice />
           <Card className="p-5 space-y-3 no-print">
             <h2 className="font-bold text-base text-ink">
               Select Schemes to Combine ({resolvedSelectedIds.length} selected)

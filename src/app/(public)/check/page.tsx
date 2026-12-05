@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store/useAppStore";
 import { useStatesQuery } from "@/lib/api/queries";
+import { DEMO_STATES } from "@/lib/demo-data/demoDataset";
 import type {
   AgeBand,
   BankStatus,
@@ -36,7 +37,6 @@ import type {
   TenureType,
 } from "@/types/domain";
 import { VoiceSearchButton } from "@/components/layout/GlobalControls";
-import { DemoModeInlineNotice } from "@/components/shared/DemoModeControls";
 import { Button, Card, SelectNative } from "@/components/ui/primitives";
 import { cn, getLocalizedText } from "@/lib/utils/format";
 
@@ -46,10 +46,9 @@ export default function EligibilityWizardPage() {
   const router = useRouter();
   const tWiz = useTranslations("wizard");
   const locale = useAppStore((s) => s.locale);
-  const { data: statesData, isError: statesError } = useStatesQuery();
-  const statesCoverage = statesData ?? [];
-  const demoMode = useAppStore((s) => s.demoMode);
-  const setDemoMode = useAppStore((s) => s.setDemoMode);
+  const { data: statesData } = useStatesQuery();
+  const statesCoverage =
+    statesData && statesData.length > 0 ? statesData : DEMO_STATES;
   const wizardProfile = useAppStore((s) => s.wizardProfile);
   const wizardStep = useAppStore((s) => s.wizardStep);
   const updateWizardProfile = useAppStore((s) => s.updateWizardProfile);
@@ -175,7 +174,6 @@ export default function EligibilityWizardPage() {
       </div>
 
       {/* Privacy Notice */}
-      <DemoModeInlineNotice />
       <div className="p-3.5 rounded-input bg-brand-teal-soft/60 border border-brand-teal/25 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-brand-teal">
         <Lock className="w-4 h-4 shrink-0" />
         <span>{tWiz("privacyPromise")}</span>
@@ -217,19 +215,6 @@ export default function EligibilityWizardPage() {
                     </option>
                   ))}
                 </SelectNative>
-                {statesError && !demoMode && statesCoverage.length === 0 && (
-                  <p className="text-xs text-ink-muted mt-1.5">
-                    State directory unavailable without PostgreSQL.{" "}
-                    <button
-                      type="button"
-                      onClick={() => setDemoMode(true)}
-                      className="font-bold text-brand-teal hover:underline cursor-pointer"
-                    >
-                      Enable Demonstration Mode
-                    </button>{" "}
-                    to load all 36 States &amp; UTs.
-                  </p>
-                )}
               </div>
 
               {activeState && activeState.districts.length > 0 && (
