@@ -90,6 +90,7 @@ export const authProviderEnum = pgEnum("auth_provider", [
   "GOOGLE",
   "EMAIL_OTP",
   "MOBILE_OTP",
+  "ADMIN_TOTP",
 ]);
 
 export const otpChannelEnum = pgEnum("otp_channel", ["EMAIL", "SMS"]);

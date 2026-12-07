@@ -31,6 +31,7 @@ import {
   type SmsOtpProvider,
 } from "@/lib/auth/providers/sms";
 import { SESSION_TTL_SECONDS } from "@/lib/auth/session";
+import { isAdminTotpEncryptionConfigured } from "@/lib/auth/totp";
 import type {
   AuthenticatedUser,
   AuthProvidersStatus,
@@ -62,9 +63,10 @@ export interface AuthServiceDeps {
   sessionSecret?: string;
 }
 
-function toAuthenticatedUser(
+export function toAuthenticatedUser(
   user: UserRecord,
-  identities: AuthIdentityRecord[]
+  identities: AuthIdentityRecord[],
+  extra?: { authMethod?: AuthProviderType; totpEnabled?: boolean }
 ): AuthenticatedUser {
   return {
     id: user.id,
@@ -78,6 +80,10 @@ function toAuthenticatedUser(
     avatarUrl: user.avatarUrl,
     // Ordinary signup/login defaults users.role to FARMER in DB; provisioned staff retain their DB role.
     role: (user.role as AuthenticatedUser["role"]) || "FARMER",
+    ...(extra?.authMethod ? { authMethod: extra.authMethod } : {}),
+    ...(typeof extra?.totpEnabled === "boolean"
+      ? { totpEnabled: extra.totpEnabled }
+      : {}),
     connectedProviders: identities.map((i) => i.provider),
     identities: identities.map((i) => ({
       provider: i.provider,
@@ -113,6 +119,7 @@ export function getAuthProvidersStatus(
     smsDeliveryMode: sms.deliveryMode,
     databaseConfigured,
     sessionSecretConfigured,
+    adminTotpConfigured: isAdminTotpEncryptionConfigured(),
   };
 }
 
@@ -851,10 +858,10 @@ export async function authenticateWithGoogleProfile(
   };
 }
 
-export async function getAuthenticatedUserFromToken(
+export async function getAuthenticatedSessionFromToken(
   rawSessionToken: string | null,
   deps: AuthServiceDeps = {}
-): Promise<AuthenticatedUser | null> {
+): Promise<{ user: AuthenticatedUser; authMethod: AuthProviderType } | null> {
   if (!rawSessionToken) return null;
   const repo = deps.repo ?? drizzleAuthRepository;
   const now = (deps.now ?? (() => new Date()))();
@@ -862,8 +869,23 @@ export async function getAuthenticatedUserFromToken(
   const found = await repo.findValidSessionByTokenHash(tokenHash, now);
   if (!found) return null;
 
-  const identities = await repo.listIdentitiesForUser(found.user.id);
-  return toAuthenticatedUser(found.user, identities);
+  const [identities, totpCred] = await Promise.all([
+    repo.listIdentitiesForUser(found.user.id),
+    repo.getAdminTotpCredential(found.user.id),
+  ]);
+  const user = toAuthenticatedUser(found.user, identities, {
+    authMethod: found.session.authMethod,
+    totpEnabled: Boolean(totpCred?.totpEnabled),
+  });
+  return { user, authMethod: found.session.authMethod };
+}
+
+export async function getAuthenticatedUserFromToken(
+  rawSessionToken: string | null,
+  deps: AuthServiceDeps = {}
+): Promise<AuthenticatedUser | null> {
+  const session = await getAuthenticatedSessionFromToken(rawSessionToken, deps);
+  return session?.user ?? null;
 }
 
 export async function logoutSessionByToken(

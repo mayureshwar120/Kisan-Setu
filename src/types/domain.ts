@@ -546,7 +546,7 @@ export interface ApiErrorResponse {
   };
 }
 
-export type AuthProviderType = "GOOGLE" | "EMAIL_OTP" | "MOBILE_OTP";
+export type AuthProviderType = "GOOGLE" | "EMAIL_OTP" | "MOBILE_OTP" | "ADMIN_TOTP";
 
 export interface ConnectedIdentitySummary {
   provider: AuthProviderType;
@@ -572,6 +572,8 @@ export interface AuthenticatedUser {
     | "REVIEWER"
     | "TRANSLATOR"
     | "SUPPORT";
+  authMethod?: AuthProviderType;
+  totpEnabled?: boolean;
   connectedProviders: AuthProviderType[];
   identities: ConnectedIdentitySummary[];
 }
@@ -585,6 +587,7 @@ export interface AuthProvidersStatus {
   smsDeliveryMode: "LIVE" | "DEV_MOCK" | "UNCONFIGURED";
   databaseConfigured?: boolean;
   sessionSecretConfigured?: boolean;
+  adminTotpConfigured?: boolean;
 }
 
 export interface AuthSessionResponse {

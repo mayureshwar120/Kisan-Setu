@@ -41,6 +41,7 @@ const serverEnvSchema = z.object({
     )
     .optional(),
   AUTH_SESSION_SECRET: z.string().optional(),
+  ADMIN_TOTP_ENCRYPTION_KEY: z.string().optional(),
   APP_BASE_URL: z.string().url().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),

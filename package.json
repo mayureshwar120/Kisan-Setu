@@ -16,7 +16,8 @@
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/db/seed.ts",
     "db:verify": "tsx src/db/verify-stage1.ts",
-    "db:verify:stage5": "tsx src/db/verify-stage5.ts"
+    "db:verify:stage5": "tsx src/db/verify-stage5.ts",
+    "admin:enroll": "tsx src/db/enroll-admin.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.1.3",

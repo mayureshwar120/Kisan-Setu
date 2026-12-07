@@ -2,6 +2,7 @@ import { desc, eq, ne } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getDb, schema } from "@/db";
 import {
+  adminTotpCredentials,
   coverageSnapshots,
   departments,
   officialLinks,
@@ -69,6 +70,7 @@ export interface AdminUsersAuditData {
     email: string;
     role: string;
     isActive: boolean;
+    totpEnabled?: boolean;
     lastLoginAt: string | null;
   }[];
   auditLogs: AdminAuditEntry[];
@@ -508,6 +510,16 @@ export class DrizzleAdminManagementRepository
       .where(ne(users.role, "FARMER"))
       .orderBy(desc(users.createdAt));
 
+    const totpRows = await db
+      .select({
+        userId: adminTotpCredentials.userId,
+        totpEnabled: adminTotpCredentials.totpEnabled,
+      })
+      .from(adminTotpCredentials);
+    const totpByUserId = new Map(
+      totpRows.map((row) => [row.userId, row.totpEnabled])
+    );
+
     const runRows = await db
       .select()
       .from(syncRuns)
@@ -534,6 +546,7 @@ export class DrizzleAdminManagementRepository
         email: u.email ?? "",
         role: u.role,
         isActive: u.isActive,
+        totpEnabled: totpByUserId.get(u.id) ?? false,
         lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
       })),
       auditLogs,

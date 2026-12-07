@@ -3,7 +3,7 @@ import type { StaffUser } from "@/types/domain";
 import { ApiHttpError } from "@/lib/api/http";
 import { readSessionTokenFromRequest } from "@/lib/auth/session";
 import {
-  getAuthenticatedUserFromToken,
+  getAuthenticatedSessionFromToken,
   type AuthServiceDeps,
 } from "@/services/auth/authService";
 
@@ -24,6 +24,7 @@ export interface StaffActorContext {
 export interface SourceManagementGuardOptions {
   staffActor?: StaffActorContext | null;
   nodeEnv?: string;
+  requireTotpSession?: boolean;
 }
 
 export function isAuthorizedSourceManagementRole(
@@ -112,8 +113,8 @@ export async function resolveAdminAccess(
     );
   }
 
-  const user = await getAuthenticatedUserFromToken(token, options.authDeps);
-  if (!user) {
+  const sessionInfo = await getAuthenticatedSessionFromToken(token, options.authDeps);
+  if (!sessionInfo) {
     throw new ApiHttpError(
       401,
       "UNAUTHENTICATED",
@@ -121,11 +122,29 @@ export async function resolveAdminAccess(
     );
   }
 
+  const { user, authMethod } = sessionInfo;
+
   if (!isAuthorizedSourceManagementRole(user.role)) {
     throw new ApiHttpError(
       403,
       "FORBIDDEN",
       "Only authorized steward, reviewer, or lead accounts can access admin features."
+    );
+  }
+
+  const env =
+    options.nodeEnv ??
+    options.authDeps?.nodeEnv ??
+    process.env.NODE_ENV ??
+    "development";
+  if (
+    (options.requireTotpSession || env === "production" || user.totpEnabled) &&
+    authMethod !== "ADMIN_TOTP"
+  ) {
+    throw new ApiHttpError(
+      403,
+      "ADMIN_TOTP_REQUIRED",
+      "Administrator accounts must sign in using Google Authenticator TOTP."
     );
   }
 

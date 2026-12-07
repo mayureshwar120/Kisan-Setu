@@ -1,7 +1,10 @@
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getDb, schema } from "@/db";
 import {
+  adminAuthEvents,
+  adminRecoveryCodes,
+  adminTotpCredentials,
   authIdentities,
   authRateLimits,
   eligibilityHistory,
@@ -91,6 +94,29 @@ export interface UserSessionRecord {
   createdAt: Date;
 }
 
+export interface AdminTotpCredentialRecord {
+  userId: string;
+  encryptedSecret: string;
+  totpEnabled: boolean;
+  enrolledBy: string | null;
+  enrolledAt: Date;
+  confirmedAt: Date | null;
+  lastUsedStep: number | null;
+  failedAttempts: number;
+  lockedUntil: Date | null;
+  lastUsedAt: Date | null;
+  updatedAt: Date;
+}
+
+export interface AdminRecoveryCodeRecord {
+  id: string;
+  userId: string;
+  codeHash: string;
+  salt: string;
+  usedAt: Date | null;
+  createdAt: Date;
+}
+
 export interface UserProfileDataRecord {
   userId: string;
   locale: LocaleCode;
@@ -141,6 +167,7 @@ export interface AuthRepository {
 
   // Users & Identities
   findUserById(userId: string): Promise<UserRecord | null>;
+  findUserByEmail(email: string): Promise<UserRecord | null>;
   findUserByVerifiedEmail(email: string): Promise<UserRecord | null>;
   findUserByVerifiedPhone(phoneE164: string): Promise<UserRecord | null>;
   findIdentity(
@@ -155,6 +182,12 @@ export interface AuthRepository {
     phoneE164?: string | null;
     phoneVerified?: boolean;
     avatarUrl?: string | null;
+    now: Date;
+  }): Promise<UserRecord>;
+  createStaffUser(input: {
+    email: string;
+    displayName?: string | null;
+    role: string;
     now: Date;
   }): Promise<UserRecord>;
   updateUser(
@@ -172,6 +205,59 @@ export interface AuthRepository {
     }>,
     now: Date
   ): Promise<UserRecord>;
+  updateStaffUserMetadata(
+    userId: string,
+    patch: Partial<{
+      role: string;
+      displayName: string | null;
+      emailVerified: boolean;
+      emailVerifiedAt: Date | null;
+      isActive: boolean;
+    }>,
+    now: Date
+  ): Promise<UserRecord>;
+
+  // Admin TOTP & Recovery Codes
+  getAdminTotpCredential(userId: string): Promise<AdminTotpCredentialRecord | null>;
+  upsertPendingAdminTotpCredential(input: {
+    userId: string;
+    encryptedSecret: string;
+    enrolledBy: string | null;
+    now: Date;
+  }): Promise<AdminTotpCredentialRecord>;
+  confirmAdminTotpEnrollment(input: {
+    userId: string;
+    matchedStep: number;
+    now: Date;
+  }): Promise<boolean>;
+  consumeAdminTotpStep(input: {
+    userId: string;
+    matchedStep: number;
+    now: Date;
+  }): Promise<boolean>;
+  recordAdminTotpFailure(input: {
+    userId: string;
+    now: Date;
+    maxFailures: number;
+    lockDurationMs: number;
+  }): Promise<{ failedAttempts: number; lockedUntil: Date | null }>;
+  resetAdminTotpFailures(userId: string, now: Date): Promise<void>;
+  replaceAdminRecoveryCodes(
+    userId: string,
+    codes: { codeHash: string; salt: string }[],
+    now: Date
+  ): Promise<void>;
+  listUnusedAdminRecoveryCodes(userId: string): Promise<AdminRecoveryCodeRecord[]>;
+  consumeAdminRecoveryCode(codeId: string, now: Date): Promise<boolean>;
+  recordAdminAuthEvent(input: {
+    userId: string | null;
+    email: string | null;
+    eventType: string;
+    ipAddress: string | null;
+    userAgent: string | null;
+    summary: string | null;
+    now: Date;
+  }): Promise<void>;
   upsertIdentity(input: {
     userId: string;
     provider: AuthProviderType;
@@ -463,6 +549,16 @@ export class DrizzleAuthRepository implements AuthRepository {
     return row ?? null;
   }
 
+  async findUserByEmail(email: string): Promise<UserRecord | null> {
+    const db = this.getDatabase();
+    const [row] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    return row ?? null;
+  }
+
   async findUserByVerifiedEmail(email: string): Promise<UserRecord | null> {
     const db = this.getDatabase();
     const [row] = await db
@@ -566,6 +662,285 @@ export class DrizzleAuthRepository implements AuthRepository {
       .returning();
     if (!row) throw new Error("User not found");
     return row;
+  }
+
+  async createStaffUser(input: {
+    email: string;
+    displayName?: string | null;
+    role: string;
+    now: Date;
+  }): Promise<UserRecord> {
+    const db = this.getDatabase();
+    const [row] = await db
+      .insert(users)
+      .values({
+        displayName: input.displayName ?? null,
+        email: input.email,
+        emailVerified: true,
+        emailVerifiedAt: input.now,
+        role: input.role,
+        isActive: true,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+      .returning();
+    if (!row) throw new Error("Failed to create staff user");
+    return row;
+  }
+
+  async updateStaffUserMetadata(
+    userId: string,
+    patch: Partial<{
+      role: string;
+      displayName: string | null;
+      emailVerified: boolean;
+      emailVerifiedAt: Date | null;
+      isActive: boolean;
+    }>,
+    now: Date
+  ): Promise<UserRecord> {
+    const db = this.getDatabase();
+    const [row] = await db
+      .update(users)
+      .set({
+        ...patch,
+        updatedAt: now,
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    if (!row) throw new Error("Staff user not found");
+    return row;
+  }
+
+  async getAdminTotpCredential(
+    userId: string
+  ): Promise<AdminTotpCredentialRecord | null> {
+    const db = this.getDatabase();
+    const [row] = await db
+      .select()
+      .from(adminTotpCredentials)
+      .where(eq(adminTotpCredentials.userId, userId))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async upsertPendingAdminTotpCredential(input: {
+    userId: string;
+    encryptedSecret: string;
+    enrolledBy: string | null;
+    now: Date;
+  }): Promise<AdminTotpCredentialRecord> {
+    const db = this.getDatabase();
+    const [row] = await db
+      .insert(adminTotpCredentials)
+      .values({
+        userId: input.userId,
+        encryptedSecret: input.encryptedSecret,
+        totpEnabled: false,
+        enrolledBy: input.enrolledBy,
+        enrolledAt: input.now,
+        confirmedAt: null,
+        lastUsedStep: null,
+        failedAttempts: 0,
+        lockedUntil: null,
+        lastUsedAt: null,
+        updatedAt: input.now,
+      })
+      .onConflictDoUpdate({
+        target: adminTotpCredentials.userId,
+        set: {
+          encryptedSecret: input.encryptedSecret,
+          totpEnabled: false,
+          enrolledBy: input.enrolledBy,
+          enrolledAt: input.now,
+          confirmedAt: null,
+          lastUsedStep: null,
+          failedAttempts: 0,
+          lockedUntil: null,
+          lastUsedAt: null,
+          updatedAt: input.now,
+        },
+      })
+      .returning();
+    if (!row) throw new Error("Failed to store admin TOTP credential");
+    return row;
+  }
+
+  async confirmAdminTotpEnrollment(input: {
+    userId: string;
+    matchedStep: number;
+    now: Date;
+  }): Promise<boolean> {
+    const db = this.getDatabase();
+    const rows = await db
+      .update(adminTotpCredentials)
+      .set({
+        totpEnabled: true,
+        confirmedAt: input.now,
+        lastUsedStep: input.matchedStep,
+        failedAttempts: 0,
+        lockedUntil: null,
+        lastUsedAt: input.now,
+        updatedAt: input.now,
+      })
+      .where(
+        and(
+          eq(adminTotpCredentials.userId, input.userId),
+          eq(adminTotpCredentials.totpEnabled, false)
+        )
+      )
+      .returning({ userId: adminTotpCredentials.userId });
+    return rows.length === 1;
+  }
+
+  async consumeAdminTotpStep(input: {
+    userId: string;
+    matchedStep: number;
+    now: Date;
+  }): Promise<boolean> {
+    const db = this.getDatabase();
+    const rows = await db
+      .update(adminTotpCredentials)
+      .set({
+        lastUsedStep: input.matchedStep,
+        lastUsedAt: input.now,
+        failedAttempts: 0,
+        lockedUntil: null,
+        updatedAt: input.now,
+      })
+      .where(
+        and(
+          eq(adminTotpCredentials.userId, input.userId),
+          eq(adminTotpCredentials.totpEnabled, true),
+          or(
+            isNull(adminTotpCredentials.lastUsedStep),
+            lt(adminTotpCredentials.lastUsedStep, input.matchedStep)
+          )
+        )
+      )
+      .returning({ userId: adminTotpCredentials.userId });
+    return rows.length === 1;
+  }
+
+  async recordAdminTotpFailure(input: {
+    userId: string;
+    now: Date;
+    maxFailures: number;
+    lockDurationMs: number;
+  }): Promise<{ failedAttempts: number; lockedUntil: Date | null }> {
+    const db = this.getDatabase();
+    return db.transaction(async (tx) => {
+      const [cred] = await tx
+        .select()
+        .from(adminTotpCredentials)
+        .where(eq(adminTotpCredentials.userId, input.userId))
+        .limit(1);
+      if (!cred) return { failedAttempts: 0, lockedUntil: null };
+      const nextFailed =
+        cred.lockedUntil && cred.lockedUntil <= input.now
+          ? 1
+          : cred.failedAttempts + 1;
+      const lockedUntil =
+        nextFailed >= input.maxFailures
+          ? new Date(input.now.getTime() + input.lockDurationMs)
+          : null;
+      await tx
+        .update(adminTotpCredentials)
+        .set({
+          failedAttempts: nextFailed,
+          lockedUntil,
+          updatedAt: input.now,
+        })
+        .where(eq(adminTotpCredentials.userId, input.userId));
+      return { failedAttempts: nextFailed, lockedUntil };
+    });
+  }
+
+  async resetAdminTotpFailures(userId: string, now: Date): Promise<void> {
+    const db = this.getDatabase();
+    await db
+      .update(adminTotpCredentials)
+      .set({
+        failedAttempts: 0,
+        lockedUntil: null,
+        lastUsedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(adminTotpCredentials.userId, userId));
+  }
+
+  async replaceAdminRecoveryCodes(
+    userId: string,
+    codes: { codeHash: string; salt: string }[],
+    now: Date
+  ): Promise<void> {
+    const db = this.getDatabase();
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(adminRecoveryCodes)
+        .where(eq(adminRecoveryCodes.userId, userId));
+      if (codes.length > 0) {
+        await tx.insert(adminRecoveryCodes).values(
+          codes.map((c) => ({
+            userId,
+            codeHash: c.codeHash,
+            salt: c.salt,
+            createdAt: now,
+          }))
+        );
+      }
+    });
+  }
+
+  async listUnusedAdminRecoveryCodes(
+    userId: string
+  ): Promise<AdminRecoveryCodeRecord[]> {
+    const db = this.getDatabase();
+    return db
+      .select()
+      .from(adminRecoveryCodes)
+      .where(
+        and(
+          eq(adminRecoveryCodes.userId, userId),
+          isNull(adminRecoveryCodes.usedAt)
+        )
+      );
+  }
+
+  async consumeAdminRecoveryCode(codeId: string, now: Date): Promise<boolean> {
+    const db = this.getDatabase();
+    const rows = await db
+      .update(adminRecoveryCodes)
+      .set({ usedAt: now })
+      .where(
+        and(
+          eq(adminRecoveryCodes.id, codeId),
+          isNull(adminRecoveryCodes.usedAt)
+        )
+      )
+      .returning({ id: adminRecoveryCodes.id });
+    return rows.length === 1;
+  }
+
+  async recordAdminAuthEvent(input: {
+    userId: string | null;
+    email: string | null;
+    eventType: string;
+    ipAddress: string | null;
+    userAgent: string | null;
+    summary: string | null;
+    now: Date;
+  }): Promise<void> {
+    const db = this.getDatabase();
+    await db.insert(adminAuthEvents).values({
+      userId: input.userId,
+      email: input.email,
+      eventType: input.eventType,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      summary: input.summary,
+      createdAt: input.now,
+    });
   }
 
   async upsertIdentity(input: {

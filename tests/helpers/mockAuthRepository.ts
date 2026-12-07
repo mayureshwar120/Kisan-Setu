@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import type {
+  AdminRecoveryCodeRecord,
+  AdminTotpCredentialRecord,
   AuthIdentityRecord,
   AuthRepository,
   OtpChallengeRecord,
@@ -30,6 +32,18 @@ export class InMemoryAuthRepository implements AuthRepository {
   challenges: OtpChallengeRecord[] = [];
   rateLimits = new Map<string, { windowStart: Date; count: number }>();
   sessions = new Map<string, UserSessionRecord>();
+  adminTotpCredentials = new Map<string, AdminTotpCredentialRecord>();
+  adminRecoveryCodes: AdminRecoveryCodeRecord[] = [];
+  adminAuthEvents: {
+    id: string;
+    userId: string | null;
+    email: string | null;
+    eventType: string;
+    ipAddress: string | null;
+    userAgent: string | null;
+    summary: string | null;
+    createdAt: Date;
+  }[] = [];
 
   profiles = new Map<string, UserProfileDataRecord>();
   savedSchemes = new Map<string, Set<string>>();
@@ -175,6 +189,13 @@ export class InMemoryAuthRepository implements AuthRepository {
     return this.users.get(userId) ?? null;
   }
 
+  async findUserByEmail(email: string): Promise<UserRecord | null> {
+    for (const u of this.users.values()) {
+      if (u.email === email) return u;
+    }
+    return null;
+  }
+
   async findUserByVerifiedEmail(email: string): Promise<UserRecord | null> {
     for (const u of this.users.values()) {
       if (u.email === email && u.emailVerified) return u;
@@ -257,6 +278,208 @@ export class InMemoryAuthRepository implements AuthRepository {
     };
     this.users.set(userId, updated);
     return updated;
+  }
+
+  async createStaffUser(input: {
+    email: string;
+    displayName?: string | null;
+    role: string;
+    now: Date;
+  }): Promise<UserRecord> {
+    const user: UserRecord = {
+      id: crypto.randomUUID(),
+      displayName: input.displayName ?? null,
+      email: input.email,
+      emailVerified: true,
+      emailVerifiedAt: input.now,
+      phoneE164: null,
+      phoneVerified: false,
+      phoneVerifiedAt: null,
+      avatarUrl: null,
+      role: input.role,
+      isActive: true,
+      lastLoginAt: null,
+      createdAt: input.now,
+      updatedAt: input.now,
+    };
+    this.users.set(user.id, user);
+    return user;
+  }
+
+  async updateStaffUserMetadata(
+    userId: string,
+    patch: Partial<{
+      role: string;
+      displayName: string | null;
+      emailVerified: boolean;
+      emailVerifiedAt: Date | null;
+      isActive: boolean;
+    }>,
+    now: Date
+  ): Promise<UserRecord> {
+    const existing = this.users.get(userId);
+    if (!existing) throw new Error("Staff user not found");
+    const updated: UserRecord = {
+      ...existing,
+      ...patch,
+      updatedAt: now,
+    };
+    this.users.set(userId, updated);
+    return updated;
+  }
+
+  async getAdminTotpCredential(
+    userId: string
+  ): Promise<AdminTotpCredentialRecord | null> {
+    const cred = this.adminTotpCredentials.get(userId);
+    return cred ? { ...cred } : null;
+  }
+
+  async upsertPendingAdminTotpCredential(input: {
+    userId: string;
+    encryptedSecret: string;
+    enrolledBy: string | null;
+    now: Date;
+  }): Promise<AdminTotpCredentialRecord> {
+    const cred: AdminTotpCredentialRecord = {
+      userId: input.userId,
+      encryptedSecret: input.encryptedSecret,
+      totpEnabled: false,
+      enrolledBy: input.enrolledBy,
+      enrolledAt: input.now,
+      confirmedAt: null,
+      lastUsedStep: null,
+      failedAttempts: 0,
+      lockedUntil: null,
+      lastUsedAt: null,
+      updatedAt: input.now,
+    };
+    this.adminTotpCredentials.set(input.userId, cred);
+    return { ...cred };
+  }
+
+  async confirmAdminTotpEnrollment(input: {
+    userId: string;
+    matchedStep: number;
+    now: Date;
+  }): Promise<boolean> {
+    const cred = this.adminTotpCredentials.get(input.userId);
+    if (!cred || cred.totpEnabled) return false;
+    cred.totpEnabled = true;
+    cred.confirmedAt = input.now;
+    cred.lastUsedStep = input.matchedStep;
+    cred.failedAttempts = 0;
+    cred.lockedUntil = null;
+    cred.lastUsedAt = input.now;
+    cred.updatedAt = input.now;
+    return true;
+  }
+
+  async consumeAdminTotpStep(input: {
+    userId: string;
+    matchedStep: number;
+    now: Date;
+  }): Promise<boolean> {
+    const cred = this.adminTotpCredentials.get(input.userId);
+    if (!cred || !cred.totpEnabled) return false;
+    if (cred.lastUsedStep !== null && cred.lastUsedStep >= input.matchedStep) {
+      return false;
+    }
+    cred.lastUsedStep = input.matchedStep;
+    cred.lastUsedAt = input.now;
+    cred.failedAttempts = 0;
+    cred.lockedUntil = null;
+    cred.updatedAt = input.now;
+    return true;
+  }
+
+  async recordAdminTotpFailure(input: {
+    userId: string;
+    now: Date;
+    maxFailures: number;
+    lockDurationMs: number;
+  }): Promise<{ failedAttempts: number; lockedUntil: Date | null }> {
+    const cred = this.adminTotpCredentials.get(input.userId);
+    if (!cred) return { failedAttempts: 0, lockedUntil: null };
+    const nextFailed =
+      cred.lockedUntil && cred.lockedUntil <= input.now
+        ? 1
+        : cred.failedAttempts + 1;
+    const lockedUntil =
+      nextFailed >= input.maxFailures
+        ? new Date(input.now.getTime() + input.lockDurationMs)
+        : null;
+    cred.failedAttempts = nextFailed;
+    cred.lockedUntil = lockedUntil;
+    cred.updatedAt = input.now;
+    return { failedAttempts: nextFailed, lockedUntil };
+  }
+
+  async resetAdminTotpFailures(userId: string, now: Date): Promise<void> {
+    const cred = this.adminTotpCredentials.get(userId);
+    if (!cred) return;
+    cred.failedAttempts = 0;
+    cred.lockedUntil = null;
+    cred.lastUsedAt = now;
+    cred.updatedAt = now;
+  }
+
+  async replaceAdminRecoveryCodes(
+    userId: string,
+    codes: { codeHash: string; salt: string }[],
+    now: Date
+  ): Promise<void> {
+    this.adminRecoveryCodes = this.adminRecoveryCodes.filter(
+      (c) => c.userId !== userId
+    );
+    for (const c of codes) {
+      this.adminRecoveryCodes.push({
+        id: crypto.randomUUID(),
+        userId,
+        codeHash: c.codeHash,
+        salt: c.salt,
+        usedAt: null,
+        createdAt: now,
+      });
+    }
+  }
+
+  async listUnusedAdminRecoveryCodes(
+    userId: string
+  ): Promise<AdminRecoveryCodeRecord[]> {
+    return this.adminRecoveryCodes
+      .filter((c) => c.userId === userId && c.usedAt === null)
+      .map((c) => ({ ...c }));
+  }
+
+  async consumeAdminRecoveryCode(codeId: string, now: Date): Promise<boolean> {
+    const found = this.adminRecoveryCodes.find(
+      (c) => c.id === codeId && c.usedAt === null
+    );
+    if (!found) return false;
+    found.usedAt = now;
+    return true;
+  }
+
+  async recordAdminAuthEvent(input: {
+    userId: string | null;
+    email: string | null;
+    eventType: string;
+    ipAddress: string | null;
+    userAgent: string | null;
+    summary: string | null;
+    now: Date;
+  }): Promise<void> {
+    this.adminAuthEvents.push({
+      id: crypto.randomUUID(),
+      userId: input.userId,
+      email: input.email,
+      eventType: input.eventType,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      summary: input.summary,
+      createdAt: input.now,
+    });
   }
 
   async upsertIdentity(input: {

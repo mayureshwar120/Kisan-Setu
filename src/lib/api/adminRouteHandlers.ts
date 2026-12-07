@@ -12,6 +12,15 @@ import {
 } from "@/lib/api/staffGuard";
 import type { AuthServiceDeps } from "@/services/auth/authService";
 import {
+  confirmAdminTotpEnrollment,
+  startAdminTotpEnrollment,
+  type AdminTotpServiceDeps,
+} from "@/services/auth/adminTotpService";
+import {
+  getClientIpFromRequest,
+  getUserAgentFromRequest,
+} from "@/lib/auth/session";
+import {
   drizzleAdminManagementRepository,
   type AdminManagementRepository,
 } from "@/services/admin/adminService";
@@ -43,8 +52,20 @@ async function parseJson(request: Request): Promise<unknown> {
 }
 
 export type AdminHandlerOptions = SourceManagementGuardOptions & {
-  authDeps?: AuthServiceDeps;
+  authDeps?: AuthServiceDeps & AdminTotpServiceDeps;
 };
+
+const adminStaffEnrollStartSchema = z.object({
+  email: z.string().trim().min(3).max(255),
+  displayName: z.string().trim().max(120).optional(),
+  role: z.enum(["NATIONAL_LEAD", "STATE_STEWARD", "REVIEWER"]),
+  allowReenroll: z.boolean().default(false),
+});
+
+const adminStaffEnrollConfirmSchema = z.object({
+  userId: z.string().uuid(),
+  code: z.string().trim().regex(/^\d{6}$/, "Please enter a 6-digit authenticator code."),
+});
 
 const markCoverageReviewedSchema = z.object({
   stateCode: z.string().trim().min(2).max(8),
@@ -369,6 +390,90 @@ export async function handleAdminBulkReviewSessionRequest(
       },
       importRepo
     );
+    return jsonOk(result, { locale, cacheControl: "no-store" });
+  } catch (err) {
+    return handleApiError(err, locale);
+  }
+}
+
+export async function handleAdminStaffEnrollStartRequest(
+  request: NextRequest,
+  options: AdminHandlerOptions = {}
+) {
+  const locale = resolveRequestLocale(request);
+  try {
+    const actor = await resolveAdminAccess(request, {
+      ...options,
+      requireTotpSession: true,
+    });
+    if (actor.role !== "NATIONAL_LEAD") {
+      throw new ApiHttpError(
+        403,
+        "FORBIDDEN",
+        "Only NATIONAL_LEAD administrators can enroll staff authenticators."
+      );
+    }
+
+    const parsed = adminStaffEnrollStartSchema.parse(await parseJson(request));
+    const result = await startAdminTotpEnrollment(
+      {
+        email: parsed.email,
+        displayName: parsed.displayName,
+        role: parsed.role,
+        enrolledBy: actor.id,
+        allowReenroll: parsed.allowReenroll,
+        ipAddress: getClientIpFromRequest(request),
+        userAgent: getUserAgentFromRequest(request),
+      },
+      options.authDeps
+    );
+
+    return jsonOk(
+      {
+        userId: result.userId,
+        email: result.email,
+        displayName: result.displayName,
+        role: result.role,
+        otpauthUri: result.otpauthUri,
+        qrSvg: result.qrSvg,
+        manualKey: result.manualKey,
+      },
+      { status: 201, locale, cacheControl: "no-store" }
+    );
+  } catch (err) {
+    return handleApiError(err, locale);
+  }
+}
+
+export async function handleAdminStaffEnrollConfirmRequest(
+  request: NextRequest,
+  options: AdminHandlerOptions = {}
+) {
+  const locale = resolveRequestLocale(request);
+  try {
+    const actor = await resolveAdminAccess(request, {
+      ...options,
+      requireTotpSession: true,
+    });
+    if (actor.role !== "NATIONAL_LEAD") {
+      throw new ApiHttpError(
+        403,
+        "FORBIDDEN",
+        "Only NATIONAL_LEAD administrators can confirm staff authenticator enrollment."
+      );
+    }
+
+    const parsed = adminStaffEnrollConfirmSchema.parse(await parseJson(request));
+    const result = await confirmAdminTotpEnrollment(
+      {
+        userId: parsed.userId,
+        code: parsed.code,
+        ipAddress: getClientIpFromRequest(request),
+        userAgent: getUserAgentFromRequest(request),
+      },
+      options.authDeps
+    );
+
     return jsonOk(result, { locale, cacheControl: "no-store" });
   } catch (err) {
     return handleApiError(err, locale);

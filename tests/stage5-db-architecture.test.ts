@@ -49,14 +49,14 @@ function extractCookieValue(
 }
 
 describe("Stage 5: Migration & Schema Consistency Audit", () => {
-  it("contains sequential non-destructive migrations 0000..0004 covering all 35 tables, 20 enums, and immutability trigger", () => {
+  it("contains sequential non-destructive migrations 0000..0005 covering all 38 tables, 20 enums, and immutability trigger", () => {
     const journalPath = resolve(MIGRATIONS_DIR, "meta/_journal.json");
     assert.ok(existsSync(journalPath), "Migration journal must exist");
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
       entries: { idx: number; tag: string }[];
     };
 
-    assert.equal(journal.entries.length, 5);
+    assert.equal(journal.entries.length, 6);
     assert.deepEqual(
       journal.entries.map((e) => e.tag),
       [
@@ -65,6 +65,7 @@ describe("Stage 5: Migration & Schema Consistency Audit", () => {
         "0002_hard_groot",
         "0003_burly_bastion",
         "0004_fantastic_champions",
+        "0005_admin_totp_auth",
       ]
     );
 
@@ -94,11 +95,11 @@ describe("Stage 5: Migration & Schema Consistency Audit", () => {
       "Updated immutability trigger must protect field_reviews"
     );
 
-    // Verify all 35 tables are created across migrations
+    // Verify all 38 tables are created across migrations
     const createdTables = new Set(
       Array.from(allSql.matchAll(/CREATE TABLE "([^"]+)"/g)).map((m) => m[1])
     );
-    assert.equal(createdTables.size, 35);
+    assert.equal(createdTables.size, 38);
 
     // Verify all 20 enum types are created across migrations
     const createdEnums = new Set(

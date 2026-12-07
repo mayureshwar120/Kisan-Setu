@@ -70,6 +70,15 @@ export interface OtpVerifyApiResponse {
   user: AuthenticatedUser;
 }
 
+export interface AdminTotpLoginApiResponse {
+  ok: true;
+  authenticated: boolean;
+  user: AuthenticatedUser;
+  redirectTo: string;
+  usedRecoveryCode?: boolean;
+  remainingRecoveryCodes?: number;
+}
+
 export const authClient = {
   getSession(): Promise<AuthSessionResponse> {
     return authFetch<AuthSessionResponse>("/api/v1/auth/session");
@@ -97,6 +106,17 @@ export const authClient = {
     otp: string;
   }): Promise<OtpVerifyApiResponse> {
     return authFetch<OtpVerifyApiResponse>("/api/v1/auth/otp/verify", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  adminTotpLogin(input: {
+    email: string;
+    code: string;
+    isRecoveryCode?: boolean;
+  }): Promise<AdminTotpLoginApiResponse> {
+    return authFetch<AdminTotpLoginApiResponse>("/api/v1/auth/admin/login", {
       method: "POST",
       body: input,
     });

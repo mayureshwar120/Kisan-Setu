@@ -39,6 +39,10 @@ import {
   type AuthServiceDeps,
 } from "@/services/auth/authService";
 import {
+  authenticateAdminWithTotp,
+  type AdminTotpServiceDeps,
+} from "@/services/auth/adminTotpService";
+import {
   createReminderForUser,
   createTrackedApplicationForUser,
   deleteReminderForUser,
@@ -54,7 +58,7 @@ import {
 import { farmerWizardProfileSchema } from "@/lib/api/validation";
 import type { AuthenticatedUser } from "@/types/domain";
 
-export interface AuthRouteDeps extends AuthServiceDeps {
+export interface AuthRouteDeps extends AuthServiceDeps, AdminTotpServiceDeps {
   googleConfig?: GoogleOAuthConfig;
   googleExchangeFn?: (params: {
     config: GoogleOAuthConfig;
@@ -79,6 +83,12 @@ const otpVerifyBodySchema = z.object({
   phone: z.string().trim().max(32).optional(),
   countryCode: z.string().trim().max(8).default("+91"),
   otp: z.string().trim().min(4).max(12),
+});
+
+const adminTotpLoginBodySchema = z.object({
+  email: z.string().trim().min(3).max(255),
+  code: z.string().trim().min(6).max(32),
+  isRecoveryCode: z.boolean().default(false),
 });
 
 const toggleSavedSchemeBodySchema = z.object({
@@ -311,6 +321,53 @@ export async function handleOtpVerifyRequest(
         nodeEnv
       );
     }
+
+    return response;
+  } catch (err) {
+    return handleApiError(err, locale);
+  }
+}
+
+export async function handleAdminTotpLoginRequest(
+  request: NextRequest,
+  deps: AuthRouteDeps = {}
+) {
+  const locale = resolveRequestLocale(request);
+  const nodeEnv = deps.nodeEnv ?? process.env.NODE_ENV ?? "development";
+
+  try {
+    const body = adminTotpLoginBodySchema.parse(await parseJsonBody(request));
+    const result = await authenticateAdminWithTotp(
+      {
+        email: body.email,
+        code: body.code,
+        isRecoveryCode: body.isRecoveryCode,
+        ipAddress: getClientIpFromRequest(request),
+        userAgent: getUserAgentFromRequest(request),
+      },
+      deps
+    );
+
+    const response = jsonOk(
+      {
+        ok: true,
+        authenticated: true,
+        user: result.user,
+        redirectTo: "/admin",
+        usedRecoveryCode: result.usedRecoveryCode,
+        ...(result.remainingRecoveryCodes !== undefined
+          ? { remainingRecoveryCodes: result.remainingRecoveryCodes }
+          : {}),
+      },
+      { locale, cacheControl: "no-store" }
+    );
+
+    attachSessionCookie(
+      response,
+      result.rawSessionToken,
+      result.sessionExpiresAt,
+      nodeEnv
+    );
 
     return response;
   } catch (err) {

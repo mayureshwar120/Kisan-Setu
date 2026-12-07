@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  KeyRound,
   Lock,
   Mail,
   Phone,
@@ -68,14 +69,22 @@ function LoginPageContent() {
     rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
       ? rawNext
       : "/me";
+  const adminRedirectTarget = safeNext.startsWith("/admin") ? safeNext : "/admin";
   const authErrorParam = searchParams.get("authError");
+  const initialAdminMode = searchParams.get("admin") === "1";
 
   const isAuthenticated = useAppStore((s) => s.isAuthenticated);
   const authLoading = useAppStore((s) => s.authLoading);
+  const authUser = useAppStore((s) => s.authUser);
   const authProviders = useAppStore((s) => s.authProviders);
   const backendDatabaseStatus = useAppStore((s) => s.backendDatabaseStatus);
   const hydrateFromServer = useAppStore((s) => s.hydrateFromServer);
   const pushToast = useAppStore((s) => s.pushToast);
+
+  const [adminMode, setAdminMode] = useState(initialAdminMode);
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminCode, setAdminCode] = useState("");
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
   const [tab, setTab] = useState<LoginTab>("MOBILE");
   const [countryCode, setCountryCode] = useState("+91");
@@ -198,12 +207,55 @@ function LoginPageContent() {
     setDevMockInfo(null);
   };
 
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setSubmitting(true);
+
+    try {
+      const res = await authClient.adminTotpLogin({
+        email: adminEmail,
+        code: adminCode,
+        isRecoveryCode: useRecoveryCode,
+      });
+
+      const [session, meData] = await Promise.all([
+        authClient.getSession(),
+        authClient.getMyData().catch(() => null),
+      ]);
+      hydrateFromServer(
+        meData?.user ?? session.user ?? res.user,
+        session.providers,
+        meData?.data ?? null
+      );
+
+      pushToast({
+        title: "Administrator access granted",
+        description: res.usedRecoveryCode
+          ? `Signed in with a one-time recovery code (${res.remainingRecoveryCodes ?? 0} remaining).`
+          : "Signed in via Google Authenticator.",
+        variant: "success",
+      });
+      router.push(adminRedirectTarget);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg("Administrator sign-in failed. Please verify your email and code.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const dbUnavailable =
     backendDatabaseStatus === "NOT_CONFIGURED" ||
     backendDatabaseStatus === "UNAVAILABLE" ||
     authProviders?.databaseConfigured === false;
   const sessionSecretMissing = authProviders?.sessionSecretConfigured === false;
   const authSystemUnavailable = !authLoading && (dbUnavailable || sessionSecretMissing);
+  const adminTotpMissing = authProviders?.adminTotpConfigured === false;
   const googleConfigured =
     !authSystemUnavailable && (authProviders?.googleConfigured ?? false);
   const smsConfigured =
@@ -211,7 +263,8 @@ function LoginPageContent() {
   const emailConfigured =
     !authSystemUnavailable && (authProviders?.emailConfigured ?? true);
 
-  if (isAuthenticated) {
+  if (isAuthenticated && !adminMode) {
+    const isAdminSession = authUser?.authMethod === "ADMIN_TOTP";
     return (
       <div className="max-w-lg mx-auto px-4 py-12">
         <Card className="p-6 sm:p-8 space-y-5 text-center">
@@ -225,13 +278,34 @@ function LoginPageContent() {
             Your saved schemes, applications, and preferences are active on this device.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button variant="primary" onClick={() => router.push("/me")}>
-              Open My Account
-            </Button>
+            {isAdminSession ? (
+              <Button variant="primary" onClick={() => router.push("/admin")}>
+                Open Admin Dashboard
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => router.push("/me")}>
+                Open My Account
+              </Button>
+            )}
             <Button variant="outline" onClick={() => router.push("/schemes")}>
               Browse Schemes
             </Button>
           </div>
+          {!isAdminSession && (
+            <div className="pt-3 border-t border-surface-border">
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminMode(true);
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className="text-xs text-ink-subtle hover:text-ink underline cursor-pointer"
+              >
+                Admin Access
+              </button>
+            </div>
+          )}
         </Card>
       </div>
     );
@@ -307,7 +381,119 @@ function LoginPageContent() {
           </div>
         )}
 
-        {!otpStep ? (
+        {adminMode ? (
+          <form onSubmit={handleAdminLogin} className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminMode(false);
+                  setAdminCode("");
+                  setUseRecoveryCode(false);
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-teal hover:underline cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Farmer Sign-In</span>
+              </button>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
+                <KeyRound className="w-3.5 h-3.5 text-brand-teal" />
+                Google Authenticator
+              </span>
+            </div>
+
+            <div className="p-3 rounded-input bg-surface-sand border border-surface-border text-xs text-ink-muted">
+              Restricted to enrolled KisanSetu administrators (National Lead, State Steward, Reviewer).
+            </div>
+
+            {!authLoading && !authSystemUnavailable && adminTotpMissing && (
+              <p className="text-xs text-brand-terracotta font-medium">
+                Admin TOTP encryption key is not configured on this server.
+              </p>
+            )}
+
+            <div>
+              <label
+                htmlFor="admin-email"
+                className="block text-sm font-bold mb-1.5 text-ink"
+              >
+                Registered Admin Email
+              </label>
+              <Input
+                id="admin-email"
+                type="email"
+                autoComplete="username"
+                required
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                placeholder="admin@kisansetu.org"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-totp-code"
+                className="block text-sm font-bold mb-1.5 text-ink"
+              >
+                {useRecoveryCode ? "One-Time Recovery Code" : "6-digit Authenticator Code"}
+              </label>
+              <Input
+                id="admin-totp-code"
+                type="text"
+                inputMode={useRecoveryCode ? "text" : "numeric"}
+                autoComplete="one-time-code"
+                maxLength={useRecoveryCode ? 20 : 6}
+                pattern={useRecoveryCode ? undefined : "\\d{6}"}
+                required
+                value={adminCode}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setAdminCode(
+                    useRecoveryCode
+                      ? val.toUpperCase().slice(0, 20)
+                      : val.replace(/\D/g, "").slice(0, 6)
+                  );
+                }}
+                placeholder={useRecoveryCode ? "XXXXX-XXXXX" : "6-digit code"}
+                className="text-center tracking-[0.25em] font-mono text-lg font-bold"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              variant="primary"
+              className="w-full"
+              disabled={
+                submitting ||
+                authSystemUnavailable ||
+                adminTotpMissing ||
+                !adminEmail.trim() ||
+                (!useRecoveryCode && adminCode.length !== 6) ||
+                (useRecoveryCode && adminCode.trim().length < 8)
+              }
+            >
+              {submitting ? "Verifying..." : "Login to Admin Dashboard"}
+            </Button>
+
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setUseRecoveryCode((v) => !v);
+                  setAdminCode("");
+                  setErrorMsg(null);
+                }}
+                className="text-xs text-ink-muted hover:text-ink underline cursor-pointer"
+              >
+                {useRecoveryCode
+                  ? "Use 6-digit Google Authenticator code instead"
+                  : "Use a one-time recovery code"}
+              </button>
+            </div>
+          </form>
+        ) : !otpStep ? (
           <>
             {/* Option A: Continue with Google */}
             <div className="space-y-2">
@@ -570,6 +756,24 @@ function LoginPageContent() {
             Continue as Guest
           </Link>
         </div>
+
+        {!adminMode && (
+          <div className="pt-1 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setAdminMode(true);
+                setErrorMsg(null);
+                setSuccessMsg(null);
+                setDevMockInfo(null);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs text-ink-subtle hover:text-ink transition-colors cursor-pointer"
+            >
+              <KeyRound className="w-3 h-3" />
+              <span>Admin Access</span>
+            </button>
+          </div>
+        )}
       </Card>
     </div>
   );

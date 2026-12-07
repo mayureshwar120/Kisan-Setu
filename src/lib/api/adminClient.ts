@@ -103,6 +103,43 @@ export const adminClient = {
     return adminFetch("/api/v1/admin/users-audit");
   },
 
+  startStaffEnrollment(input: {
+    email: string;
+    displayName?: string;
+    role: "NATIONAL_LEAD" | "STATE_STEWARD" | "REVIEWER";
+    allowReenroll?: boolean;
+  }): Promise<{
+    userId: string;
+    email: string;
+    displayName: string | null;
+    role: string;
+    otpauthUri: string;
+    qrSvg: string;
+    manualKey: string;
+  }> {
+    return adminFetch("/api/v1/admin/staff/enroll", {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  confirmStaffEnrollment(input: {
+    userId: string;
+    code: string;
+  }): Promise<{
+    ok: true;
+    userId: string;
+    email: string;
+    role: string;
+    totpEnabled: true;
+    recoveryCodes: string[];
+  }> {
+    return adminFetch("/api/v1/admin/staff/enroll/confirm", {
+      method: "POST",
+      body: input,
+    });
+  },
+
   listReports(): Promise<{ reports: AdminErrorReport[] }> {
     return adminFetch("/api/v1/admin/reports");
   },
