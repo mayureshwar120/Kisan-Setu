@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getDb, getPool, schema } from "@/db";
+import { formatSafeDbErrorLog } from "@/db/errorLog";
 import {
   applicationSteps,
   benefitFormulas,
@@ -780,26 +781,60 @@ export class DrizzlePublicDataRepository implements PublicDataRepository {
     }
 
     const started = Date.now();
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
     try {
       const pool = getPool();
+      const queryPromise = pool.query("SELECT 1");
+      queryPromise.then(
+        () => {
+          if (timedOut) {
+            console.info("[db:health] Late query succeeded after timeout", {
+              elapsedMs: Date.now() - started,
+            });
+          }
+        },
+        (lateErr) => {
+          if (timedOut) {
+            console.error("[db:health] Late query failure after timeout", {
+              elapsedMs: Date.now() - started,
+              ...formatSafeDbErrorLog(lateErr),
+            });
+          }
+        }
+      );
+
       const timeoutPromise = new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error("DB health check timed out")), 1500);
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("DB health check timed out after 1500ms"));
+        }, 1500);
       });
-      await Promise.race([pool.query("SELECT 1"), timeoutPromise]);
+
+      await Promise.race([queryPromise, timeoutPromise]);
       return {
         configured: true,
         connected: true,
         status: "CONNECTED",
         latencyMs: Date.now() - started,
       };
-    } catch {
+    } catch (err) {
+      const latencyMs = Date.now() - started;
+      console.error("[db:health] Database health check failed", {
+        latencyMs,
+        ...formatSafeDbErrorLog(err),
+      });
       return {
         configured: true,
         connected: false,
         status: "UNAVAILABLE",
-        latencyMs: Date.now() - started,
+        latencyMs,
         message: "Database service is currently unreachable.",
       };
+    } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
     }
   }
 }

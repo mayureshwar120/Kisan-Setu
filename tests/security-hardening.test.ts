@@ -19,6 +19,7 @@ import {
   handleStatesRequest,
 } from "@/lib/api/routeHandlers";
 import { handleApiError } from "@/lib/api/http";
+import { formatSafeDbErrorLog } from "@/db/errorLog";
 import type { PublicDataRepository } from "@/services/schemes/publicSchemeRepository";
 import {
   InMemoryPublicDataRepository,
@@ -444,5 +445,39 @@ describe("Security Hardening: Public Endpoints Access & Error Sanitization", () 
     const bodyText = JSON.stringify(await res.json());
     assert.equal(bodyText.includes("10.20.30.40"), false);
     assert.equal(bodyText.includes("secret"), false);
+  });
+
+  it("formats safe DB diagnostic logs preserving error codes while redacting DSNs, passwords, IPs, and PII", () => {
+    const rawErr = Object.assign(
+      new Error(
+        "connect failed for postgresql://postgres.abc:SuperSecret99@10.20.30.40:6543/postgres password=my_pw user@example.com"
+      ),
+      {
+        code: "SELF_SIGNED_CERT_IN_CHAIN",
+        cause: Object.assign(new Error("TLS handshake failed"), {
+          code: "DEPTH_ZERO_SELF_SIGNED_CERT",
+        }),
+      }
+    );
+
+    const safe = formatSafeDbErrorLog(rawErr);
+    assert.equal(safe.code, "SELF_SIGNED_CERT_IN_CHAIN");
+    assert.equal(safe.causeCode, "DEPTH_ZERO_SELF_SIGNED_CERT");
+    assert.equal(safe.message.includes("SuperSecret99"), false);
+    assert.equal(safe.message.includes("my_pw"), false);
+    assert.equal(safe.message.includes("10.20.30.40"), false);
+    assert.equal(safe.message.includes("user@example.com"), false);
+    assert.equal(safe.message.includes("postgresql://"), false);
+    assert.ok(safe.message.includes("[REDACTED_DSN]"));
+
+    const aggErr = Object.assign(new AggregateError([
+      Object.assign(new Error("connect ENETUNREACH 2406:da1a:1234:5678::1:5432"), {
+        code: "ENETUNREACH",
+      }),
+    ], ""), {});
+    const safeAgg = formatSafeDbErrorLog(aggErr);
+    assert.equal(safeAgg.code, "ENETUNREACH");
+    assert.equal(safeAgg.message.includes("2406:da1a"), false);
+    assert.ok(safeAgg.message.includes("[REDACTED_IP]"));
   });
 });

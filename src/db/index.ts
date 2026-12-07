@@ -1,6 +1,7 @@
 import { Pool, type PoolConfig } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getServerEnv } from "@/config/env";
+import { formatSafeDbErrorLog } from "./errorLog";
 import * as schema from "./schema";
 
 if (typeof window !== "undefined") {
@@ -55,8 +56,8 @@ export function createPoolFromUrl(
   });
 
   // Prevent unhandled error events from crashing the process when a hosted DB closes idle sockets
-  pool.on("error", () => {
-    // Errors surface on active queries and are handled by handleApiError
+  pool.on("error", (err) => {
+    console.error("[db:pool] Idle client error", formatSafeDbErrorLog(err));
   });
 
   return pool;
