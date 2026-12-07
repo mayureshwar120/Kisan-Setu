@@ -49,14 +49,14 @@ function extractCookieValue(
 }
 
 describe("Stage 5: Migration & Schema Consistency Audit", () => {
-  it("contains sequential non-destructive migrations 0000..0005 covering all 38 tables, 20 enums, and immutability trigger", () => {
+  it("contains sequential non-destructive migrations 0000..0007 covering all 38 tables, 20 enums, immutability trigger, and Supabase RLS lockdown", () => {
     const journalPath = resolve(MIGRATIONS_DIR, "meta/_journal.json");
     assert.ok(existsSync(journalPath), "Migration journal must exist");
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
       entries: { idx: number; tag: string }[];
     };
 
-    assert.equal(journal.entries.length, 6);
+    assert.equal(journal.entries.length, 8);
     assert.deepEqual(
       journal.entries.map((e) => e.tag),
       [
@@ -66,6 +66,8 @@ describe("Stage 5: Migration & Schema Consistency Audit", () => {
         "0003_burly_bastion",
         "0004_fantastic_champions",
         "0005_admin_totp_auth",
+        "0006_supabase_rls_lockdown",
+        "0007_fix_default_privileges",
       ]
     );
 
@@ -108,6 +110,61 @@ describe("Stage 5: Migration & Schema Consistency Audit", () => {
       )
     );
     assert.equal(createdEnums.size, 20);
+
+    // Verify 0006_supabase_rls_lockdown enables default-deny RLS and revokes anon/authenticated/PUBLIC access
+    const rlsSql = readFileSync(
+      resolve(MIGRATIONS_DIR, "0006_supabase_rls_lockdown.sql"),
+      "utf8"
+    );
+    assert.ok(rlsSql.includes("ENABLE ROW LEVEL SECURITY"));
+    assert.equal(/\bCREATE\s+POLICY\b/i.test(rlsSql), false);
+    assert.ok(rlsSql.includes("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC"));
+    assert.ok(rlsSql.includes("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC"));
+    assert.ok(rlsSql.includes("REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM PUBLIC"));
+    assert.ok(rlsSql.includes("'anon', 'authenticated'"));
+    assert.ok(rlsSql.includes("ALTER DEFAULT PRIVILEGES FOR ROLE"));
+    assert.ok(rlsSql.includes("supabase_admin"));
+    assert.ok(rlsSql.includes("postgres"));
+
+    // Verify 0007_fix_default_privileges revokes postgres default privileges without skipping postgres or altering supabase_admin
+    const defPrivSql = readFileSync(
+      resolve(MIGRATIONS_DIR, "0007_fix_default_privileges.sql"),
+      "utf8"
+    );
+    assert.ok(
+      defPrivSql.includes(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC"
+      )
+    );
+    assert.ok(
+      defPrivSql.includes(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC"
+      )
+    );
+    assert.ok(
+      defPrivSql.includes(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM PUBLIC"
+      )
+    );
+    assert.ok(
+      defPrivSql.includes(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM %I"
+      )
+    );
+    assert.ok(
+      defPrivSql.includes(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM %I"
+      )
+    );
+    assert.ok(
+      defPrivSql.includes(
+        "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM %I"
+      )
+    );
+    assert.equal(
+      /ALTER\s+DEFAULT\s+PRIVILEGES\s+FOR\s+ROLE\s+supabase_admin/i.test(defPrivSql),
+      false
+    );
   });
 });
 
